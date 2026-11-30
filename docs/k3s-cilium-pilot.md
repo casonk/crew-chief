@@ -86,5 +86,13 @@ Pick the current stable versions first and record them in the table below.
 
 | Component | Version | Date checked |
 |---|---|---|
-| K3s | v1.36.6+k3s1 | 2026-11-13 |
-| Cilium | 1.20.4 | 2026-11-13 |
+| K3s | v1.36.6+k3s1 | 2026-11-30 |
+| Cilium | 1.20.5 | 2026-11-30 |
+| Registry | 3.1.2 | 2026-11-30 |
+
+**Upgrading.** Check that the Cilium release lists the Kubernetes version before moving K3s: Cilium 1.20 lists
+1.33 to 1.36, so K3s stays on 1.36. For Cilium, run the chart's pre-flight check, then `helm upgrade` with the values
+from `helm -n kube-system get values cilium -o yaml` passed with `-f` (not `--reuse-values`) and
+`--set upgradeCompatibility=1.20`, the first version installed here. `helm rollback` returns to the previous release.
+For the registry, change the tag in `deploy/k3s/registry/registry.yaml` and apply it; confirm every tag still resolves
+to the same digest. Re-run each deployment's `verify.sh` afterwards.

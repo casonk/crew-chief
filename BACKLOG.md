@@ -10,6 +10,10 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Pending
 
+- [ ] [manual:2026-11-30] **Move K3s from 1.36 to 1.37 once a stable Cilium release lists Kubernetes 1.37.** Cilium
+  1.20 lists 1.33 to 1.36 and 1.21 was still a pre-release on 2026-11-30. First read the Kubernetes 1.37 urgent
+  upgrade notes and back up the K3s datastore. The upgrade needs root, so hand it over as one script with `--dry-run`.
+  Upgrade steps for Cilium and the registry are in `docs/k3s-cilium-pilot.md`.
 - [ ] [manual:2026-11-15] **Watch the first scheduled K3s-trigger runs, then close this.** The daily FRED refresh
   (Monday 07:27), the Schwab token feeder (Monday 16:15) and the tradility refresh that follows it (about 16:34),
   and the weekly Zillow refresh with its README pull request (Saturday 08:00) have only been run by hand so far.
