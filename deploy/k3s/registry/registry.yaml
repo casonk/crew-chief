@@ -43,7 +43,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: registry
-          image: docker.io/library/registry:3.0.0
+          image: docker.io/library/registry:3.1.2
           ports: [{name: http, containerPort: 5000}]
           env:
             - {name: REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY, value: /var/lib/registry}
