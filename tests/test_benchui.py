@@ -433,6 +433,26 @@ class AppTests(AppCase):
         self.assertEqual(status, 400)
         self.assertIn("accuracy_weight", json.loads(body)["error"])
 
+    def test_tachometer_profile_mutation_is_hidden_bounded_and_local(self):
+        header = {"X-Tachometer-Safe-Mutation": "synthetic-v1"}
+        self.assertEqual(
+            self.call("/api/benchmark/profile", "POST", {"nonce": "short"}, header)[0], 400
+        )
+        self.assertEqual(
+            self.call("/api/benchmark/profile", "POST", {"nonce": "mutation-0001"})[0], 403
+        )
+        for nonce in ("mutation-0001", "mutation-0002"):
+            status, _ = self.call("/api/benchmark/profile", "POST", {"nonce": nonce}, header)
+            self.assertEqual(status, 202)
+            self.assertEqual(self.call(f"/api/benchmark/profile/{nonce}")[0], 200)
+        self.assertEqual(self.call("/api/benchmark/profile/mutation-0001")[0], 404)
+        profiles = json.loads(self.call("/api/profiles")[1])["profiles"]
+        self.assertNotIn("tachometer-mutation-0002", {p["name"] for p in profiles})
+        saved = self.app.profiles.path.read_text(encoding="utf-8")
+        self.assertNotIn("tachometer-mutation-0001", saved)
+        self.assertIn("tachometer-mutation-0002", saved)
+        self.assertEqual(self.app.profiles.path.stat().st_mode & 0o777, 0o600)
+
     def test_job_runs_to_completion_and_links_its_result(self):
         status, body = self.call(
             "/api/jobs",

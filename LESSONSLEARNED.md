@@ -12,6 +12,10 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
 
 ## Lessons
 
+- **Benchmark benchmark-site settings, never benchmark-job launch.** A repeated latency probe must
+  not consume GPU time or invoke models. Exercise the canonical atomic profile store with one
+  bounded synthetic profile, hide that reserved namespace from the UI and job lookup, and require
+  loopback plus the explicit Tachometer header.
 - **An aggregate score needs gates, ties and a sensitivity sweep.** A weighted
   sum of accuracy and speed lets a fast, inaccurate model win and turns a
   one-item difference into a rank. Gate unacceptable accuracy and tail latency
