@@ -18,6 +18,7 @@ State (saved profiles, job records and logs, private results) lives under
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import hmac
 import html
 import ipaddress
@@ -238,9 +239,15 @@ class ProfileStore:
             self._write(sorted([*kept, profile], key=lambda p: p.name))
         return profile
 
+    @staticmethod
+    def _benchmark_name(nonce: str) -> str:
+        """Map Tachometer's potentially long nonce into the profile name's 32-char limit."""
+        digest = hashlib.sha256(nonce.encode()).hexdigest()[:20]
+        return f"{BENCHMARK_PROFILE_PREFIX}{digest}"
+
     def benchmark_save(self, nonce: str) -> scoring.Profile:
         """Persist one bounded synthetic profile through the canonical atomic store."""
-        name = f"{BENCHMARK_PROFILE_PREFIX}{nonce}"
+        name = self._benchmark_name(nonce)
         try:
             profile = scoring.profile_from_dict(
                 name,
@@ -259,7 +266,7 @@ class ProfileStore:
         return profile
 
     def benchmark_get(self, nonce: str) -> scoring.Profile | None:
-        name = f"{BENCHMARK_PROFILE_PREFIX}{nonce}"
+        name = self._benchmark_name(nonce)
         with self._lock:
             return next((p for p in self._load() if p.name == name), None)
 

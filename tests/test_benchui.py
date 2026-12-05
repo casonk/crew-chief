@@ -441,16 +441,15 @@ class AppTests(AppCase):
         self.assertEqual(
             self.call("/api/benchmark/profile", "POST", {"nonce": "mutation-0001"})[0], 403
         )
-        for nonce in ("mutation-0001", "mutation-0002"):
+        for nonce in ("mutation-0001", "mutation-0002", "0123456789abcdef01234567"):
             status, _ = self.call("/api/benchmark/profile", "POST", {"nonce": nonce}, header)
             self.assertEqual(status, 202)
             self.assertEqual(self.call(f"/api/benchmark/profile/{nonce}")[0], 200)
         self.assertEqual(self.call("/api/benchmark/profile/mutation-0001")[0], 404)
         profiles = json.loads(self.call("/api/profiles")[1])["profiles"]
-        self.assertNotIn("tachometer-mutation-0002", {p["name"] for p in profiles})
+        self.assertFalse(any(p["name"].startswith("tachometer-") for p in profiles))
         saved = self.app.profiles.path.read_text(encoding="utf-8")
-        self.assertNotIn("tachometer-mutation-0001", saved)
-        self.assertIn("tachometer-mutation-0002", saved)
+        self.assertEqual(saved.count("tachometer-"), 1)
         self.assertEqual(self.app.profiles.path.stat().st_mode & 0o777, 0o600)
 
     def test_job_runs_to_completion_and_links_its_result(self):
