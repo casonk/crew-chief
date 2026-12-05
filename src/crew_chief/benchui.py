@@ -18,7 +18,9 @@ State (saved profiles, job records and logs, private results) lives under
 from __future__ import annotations
 
 import contextlib
+import hmac
 import html
+import ipaddress
 import json
 import os
 import queue
@@ -63,6 +65,10 @@ SERVED_SUFFIXES = {
 MAX_BODY = 64 * 1024
 LOG_TAIL = 12_000
 TERMINAL = ("done", "failed", "cancelled", "interrupted")
+BENCHMARK_HEADER = "X-Tachometer-Safe-Mutation"
+BENCHMARK_HEADER_VALUE = "synthetic-v1"
+BENCHMARK_PROFILE_PREFIX = "tachometer-"
+BENCHMARK_NONCE = re.compile(r"[A-Za-z0-9_-]{8,128}")
 
 
 # A strip under the top bar on every report page: a plain way back to the interface and to the
@@ -218,9 +224,11 @@ class ProfileStore:
 
     def list(self) -> list[scoring.Profile]:
         with self._lock:
-            return self._load()
+            return [p for p in self._load() if not p.name.startswith(BENCHMARK_PROFILE_PREFIX)]
 
     def save(self, name: str, table: dict[str, Any]) -> scoring.Profile:
+        if name.startswith(BENCHMARK_PROFILE_PREFIX):
+            raise BenchError("profile name is reserved")
         try:
             profile = scoring.profile_from_dict(name, table)
         except scoring.ScoringError as exc:
@@ -229,6 +237,31 @@ class ProfileStore:
             kept = [p for p in self._load() if p.name != name]
             self._write(sorted([*kept, profile], key=lambda p: p.name))
         return profile
+
+    def benchmark_save(self, nonce: str) -> scoring.Profile:
+        """Persist one bounded synthetic profile through the canonical atomic store."""
+        name = f"{BENCHMARK_PROFILE_PREFIX}{nonce}"
+        try:
+            profile = scoring.profile_from_dict(
+                name,
+                {
+                    "accuracy_weight": 0.7,
+                    "relative_weight": 0.5,
+                    "target_ms": 100,
+                    "ceiling_ms": 1000,
+                },
+            )
+        except scoring.ScoringError as exc:  # fixed values; retain the normal error boundary
+            raise BenchError(str(exc)) from exc
+        with self._lock:
+            kept = [p for p in self._load() if not p.name.startswith(BENCHMARK_PROFILE_PREFIX)]
+            self._write(sorted([*kept, profile], key=lambda p: p.name))
+        return profile
+
+    def benchmark_get(self, nonce: str) -> scoring.Profile | None:
+        name = f"{BENCHMARK_PROFILE_PREFIX}{nonce}"
+        with self._lock:
+            return next((p for p in self._load() if p.name == name), None)
 
     def delete(self, name: str) -> None:
         with self._lock:
@@ -800,6 +833,15 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return urlparse(origin).netloc == self.headers.get("Host")
 
+    def _benchmark_access(self) -> bool:
+        try:
+            loopback = ipaddress.ip_address(self.client_address[0]).is_loopback
+        except ValueError:
+            loopback = False
+        return loopback and hmac.compare_digest(
+            self.headers.get(BENCHMARK_HEADER, ""), BENCHMARK_HEADER_VALUE
+        )
+
     def _body(self) -> Any:
         if "application/json" not in (self.headers.get("Content-Type") or ""):
             raise BenchError("send JSON")
@@ -838,6 +880,16 @@ class Handler(BaseHTTPRequestHandler):
     def _route(self, method: str, path: str) -> None:
         app = self.app
         if method == "GET":
+            if path.startswith("/api/benchmark/profile/"):
+                nonce = path.rsplit("/", 1)[1]
+                if not BENCHMARK_NONCE.fullmatch(nonce):
+                    raise BenchError("valid nonce required")
+                profile = app.profiles.benchmark_get(nonce)
+                if profile is None:
+                    return self._json(
+                        {"error": "nonce not found", "ok": False}, HTTPStatus.NOT_FOUND
+                    )
+                return self._json({"nonce": nonce, "ok": True})
             if path == "/":
                 from crew_chief.benchui_page import PAGE
 
@@ -943,6 +995,17 @@ class Handler(BaseHTTPRequestHandler):
             raise BenchError("not found")
         if method == "POST":
             body = self._body()
+            if path == "/api/benchmark/profile":
+                if not self._benchmark_access():
+                    return self._json(
+                        {"error": "benchmark access is required", "ok": False},
+                        HTTPStatus.FORBIDDEN,
+                    )
+                nonce = str(body.get("nonce") if isinstance(body, dict) else "")
+                if not BENCHMARK_NONCE.fullmatch(nonce):
+                    raise BenchError("valid nonce required")
+                app.profiles.benchmark_save(nonce)
+                return self._json({"nonce": nonce, "ok": True}, HTTPStatus.ACCEPTED)
             if path == "/api/rescore":
                 return self._json(self._rescore(body))
             if path == "/api/profiles":
