@@ -10,6 +10,8 @@ uses [Semantic Versioning](https://semver.org/).
 - CI uploads the wheel and sdist (kept 14 days) when the packaged files change.
 
 ### Changed
+- Larger held-out decision suites: backlog-triage 92 (more vague and two-repository entries), Grocery and
+  Shopping 30 each, message-routing 30. Earlier scores on these suites are not comparable item for item.
 - CI: jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - Upgrade the in-cluster registry to 3.1.2 (security fixes), and record Cilium 1.20.5 with the upgrade steps in
   `docs/k3s-cilium-pilot.md`.

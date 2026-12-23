@@ -441,6 +441,104 @@
         "category": "Electronics"
       },
       "split": "test"
+    },
+    {
+      "state": "Knit Polo",
+      "expected": {
+        "category": "Tops"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Corduroy Trousers",
+      "expected": {
+        "category": "Bottoms"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Fleece Vest",
+      "expected": {
+        "category": "Outerwear"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Fuzzy House Slippers",
+      "expected": {
+        "category": "Footwear"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Polarized Sunglasses",
+      "expected": {
+        "category": "Accessories"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Ankle Socks Six Pack",
+      "expected": {
+        "category": "Underwear"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Duvet Cover",
+      "expected": {
+        "category": "Bedding"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Hand Towel Set",
+      "expected": {
+        "category": "Bath"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Toilet Bowl Brush",
+      "expected": {
+        "category": "Cleaning"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Dimmable Light Strip",
+      "expected": {
+        "category": "Lighting"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Stackable Drawer Organizer",
+      "expected": {
+        "category": "Storage"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Nightstand",
+      "expected": {
+        "category": "Furniture"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Kettlebell",
+      "expected": {
+        "category": "Fitness"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Headlamp and Trekking Poles",
+      "expected": {
+        "category": "Camping"
+      },
+      "split": "test"
     }
   ]
 }

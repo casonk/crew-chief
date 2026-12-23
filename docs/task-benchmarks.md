@@ -58,7 +58,7 @@ with the standard protocol.**
 
 Suites: `message-routing`, `mail-triage`, `receipt-category` and
 `schema-extraction`. The first one's keyword rules were fitted to all of its
-original 30 items, so those are train and its 10 newer items are the test
+original 30 items, so those are train and its 30 newer items are the test
 split; the other three have 16 train and 8 test items each, with rules written
 from the train items. The gap between a runner's train and test accuracy is the
 overfit: the keyword baseline on `receipt-category` scores 1.00 on train and 0.38 on
@@ -73,8 +73,8 @@ question whose options are the list's real categories:
 
 | Suite | Labels | Test items |
 |---|---|---:|
-| `clockwork-grocery-type` | 12 grocery types (Meat ... Frozen), as in `_ai_categorize` | 24 |
-| `clockwork-shopping-type` | 16 consumer-goods types (Tops ... Electronics) | 16 |
+| `clockwork-grocery-type` | 12 grocery types (Meat ... Frozen), as in `_ai_categorize` | 30 |
+| `clockwork-shopping-type` | 16 consumer-goods types (Tops ... Electronics) | 30 |
 | `clockwork-watch-category` | Movies, TV Shows, Anime, Documentaries | 30 |
 | `clockwork-listen-category` | Albums, Podcasts, Audiobooks, Radio, Artists | 30 |
 | `clockwork-read-category` | Books, Articles, Papers, Comics | 30 |
@@ -118,7 +118,7 @@ better; it rewards being confident only when right).
 
 `backlog-triage.json` has one `repo` question with an `unknown` option and
 models Clockwork's To Code auto-sorting. A group follows from the selected
-repository rather than being inferred separately. Its test split has 78
+repository rather than being inferred separately. Its test split has 92
 entries. See [decision-model-selection.md](decision-model-selection.md#backlog-triage-sorting-an-entry-into-a-repository).
 
 ## Aggregate score

@@ -87,6 +87,9 @@ Mark items `[x]` when complete and move them to Done.
   (`results/backlog-triage-clef-flash-vague-20261031.md`). Add more vague entries and entries that name two
   repositories (the hardest kind, best 0.83), re-run the four decision models, and check that the gate
   still covers `clef-flash` before Clockwork's default model changes.
+  2026-12-23: added 6 vague and 8 two-repository entries to the held-out split (92 items; train and rules
+  unchanged). **Requires human:** re-run the four decision models on an idle GPU and check that the 0.6 gate still
+  covers `clef-flash`.
 
 - [ ] [manual:2026-10-30] **Finish growing the Clockwork sorting suites and repeat the runs.**
   The five To-* category suites now have 30 held-out items each and To Code has
@@ -94,6 +97,8 @@ Mark items `[x]` when complete and move them to Done.
   then run each configuration three times and report the spread. The previous
   small splits let one item move a score by several points. See
   `docs/decision-model-selection.md`.
+  2026-12-23: Grocery and Shopping now have 30 held-out items each. **Requires human:** run each configuration three
+  times on an idle GPU and report the spread.
 
 - [ ] [manual:2026-10-30] **Try selection with a chat-model tier.** The 2026-10-30
   router run found nothing to choose between four similar System One models. Add
@@ -161,6 +166,9 @@ Mark items `[x]` when complete and move them to Done.
   2026-10-29 held-out run (10 items) did not separate `clef-flash` from
   `nimble`. Grow the held-out set, check how often the gate would have dropped a
   real command in the listener's own logs, then turn it on in the live config.
+  2026-12-23: `message-routing` now has 30 held-out items. **Requires human:** run the decision models on it on an
+  idle GPU, check the listener's own logs (private mail) for commands the gate would have dropped, and turn it on in
+  the live config.
 
 - [ ] [manual:2026-10-21] **Roadmap phase 4: 2 x RTX 3090 NVLink plan.** Before
   purchase, benchmark 70B-class 4-bit models on rented dual-GPU capacity;

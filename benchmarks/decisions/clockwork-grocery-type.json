@@ -508,6 +508,48 @@
         "category": "Frozen"
       },
       "split": "test"
+    },
+    {
+      "state": "Lamb Chops",
+      "expected": {
+        "category": "Meat"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Littleneck Clams",
+      "expected": {
+        "category": "Seafood"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Zucchini",
+      "expected": {
+        "category": "Produce"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Heavy Whipping Cream",
+      "expected": {
+        "category": "Dairy"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Canned Chickpeas",
+      "expected": {
+        "category": "Pantry"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Cheese Crackers",
+      "expected": {
+        "category": "Snacks"
+      },
+      "split": "test"
     }
   ]
 }

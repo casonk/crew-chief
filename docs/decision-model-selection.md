@@ -30,7 +30,7 @@ read, todo, invest), To Code repository sorting (`backlog-triage`), plus
 `message-routing`, `mail-triage`, `receipt-category` and `schema-extraction`.
 Each suite is one or more typed questions (`choice`, `score`, `noul`) and items
 with expected answers. Every To-* sorting suite has at least 30 held-out items;
-To Code has 78.
+To Code has 92.
 
 - **Synthetic only.** Items are generic names or well-known public titles, never
   entries from a real list, message or receipt.

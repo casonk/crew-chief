@@ -1464,6 +1464,104 @@
       "expected": {
         "repo": "home-sensors"
       }
+    },
+    {
+      "state": "Improve the error messages",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Clean up old stuff",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "It stopped working again",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Add a setting for this",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Make the list easier to read",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Look into the warning from last week",
+      "expected": {
+        "repo": "unknown"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Have the scheduler page link to the resource dashboard graphs for each run",
+      "expected": {
+        "repo": "scheduler-service"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Let the torrent page move finished downloads into the media library folders",
+      "expected": {
+        "repo": "torrent-ui"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Teach the receipt reader to file totals into the budget tracker",
+      "expected": {
+        "repo": "receipt-reader"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Make the web proxy read the new certificate the secret vault exports",
+      "expected": {
+        "repo": "web-ingress"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Stop the model benchmarks while the media library is upscaling",
+      "expected": {
+        "repo": "local-llm"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Add a button in the session viewer to send a summary through the notifier",
+      "expected": {
+        "repo": "session-viewer"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Have the backup runner skip the photo archive's temporary folder",
+      "expected": {
+        "repo": "backup-runner"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Show job tracker deadlines on the list manager to-do page",
+      "expected": {
+        "repo": "list-manager"
+      },
+      "split": "test"
     }
   ]
 }
