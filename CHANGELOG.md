@@ -7,6 +7,8 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- CI uploads the wheel and sdist (kept 14 days) when the packaged files change.
+
 ### Changed
 - CI: jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - Upgrade the in-cluster registry to 3.1.2 (security fixes), and record Cilium 1.20.5 with the upgrade steps in

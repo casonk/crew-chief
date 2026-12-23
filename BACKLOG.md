@@ -10,8 +10,6 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Pending
 
-- [ ] [manual:2026-12-23] **Upload build artifacts from CI.** Attach the built packages to CI runs when the
-  packaged files changed (the `install` rules in `ci.yml`), with a short `retention-days`.
 - [ ] [manual:2026-11-30] **Move K3s from 1.36 to 1.37 once a stable Cilium release lists Kubernetes 1.37.** Cilium
   1.20 lists 1.33 to 1.36 and 1.21 was still a pre-release on 2026-11-30. First read the Kubernetes 1.37 urgent
   upgrade notes and back up the K3s datastore. The upgrade needs root, so hand it over as one script with `--dry-run`.
@@ -186,4 +184,5 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Done
 
+- [x] [manual:2026-12-23] **Upload build artifacts from CI.** The `build` job keeps the wheel and sdist for 14 days.
 - [x] [manual:2026-12-23] **Run CI jobs only when relevant files change.** Jobs are skipped when a change cannot affect them (rules in `ci.yml`).
