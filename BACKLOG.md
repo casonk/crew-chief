@@ -48,6 +48,11 @@ Mark items `[x]` when complete and move them to Done.
   ignored. Open: disable the host `crew-chief-listener.service` so it cannot poll the same mailbox, find the
   cause of the intermittent 30 s `check_inbox` timeouts (about 20 on 2026-11-14), then Signal and a route to
   the host's local models.
+  2026-12-23: the host `crew-chief-listener.service` is already disabled and inactive, and `verify.sh` passes. Three
+  30 s timeouts were logged from 2026-12-21 to 2026-12-23; Hubble keeps only minutes of flows, so their cause is
+  unknown. A timeout now logs whether DNS or the TCP connect to port 993 failed. **Requires human:** rebuild and
+  roll out the listener image, read the next timeout's `Path check`, and set up Signal (account state) and a route
+  to the host's models (a change to the pod's network policy).
 
 - [ ] [manual:2026-11-10] **Time the vision OCR run under an ecu lease.** The first
   `qwen3.5:27b` run took a median 42 s per image with no GPU sampling during it. Run

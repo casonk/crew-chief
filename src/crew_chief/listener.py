@@ -45,6 +45,7 @@ import json
 import logging
 import os
 import re
+import socket
 import subprocess
 import sys
 import time
@@ -391,6 +392,23 @@ def _log_once(msg_raw: dict[str, Any], level: int, fmt: str, *args: object) -> N
     log.log(level, fmt, *args)
 
 
+def _describe_imap_path(host: str = "imap.gmail.com", port: int = 993) -> str:
+    """Where the path to the mail server stands right now: DNS, TCP, or past both."""
+    started = time.monotonic()
+    try:
+        address = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)[0][4]
+    except OSError as exc:
+        return f"DNS lookup failed after {time.monotonic() - started:.1f}s: {exc}"
+    resolved = f"DNS ok in {time.monotonic() - started:.1f}s"
+    started = time.monotonic()
+    try:
+        with socket.create_connection(address[:2], timeout=5):
+            pass
+    except OSError as exc:
+        return f"{resolved}, TCP connect to port {port} failed: {exc}"
+    return f"{resolved}, TCP connect ok in {time.monotonic() - started:.1f}s"
+
+
 def poll_gmail(cfg: GmailConfig) -> list[IncomingMessage]:
     """Fetch unseen Gmail messages and return those from trusted senders.
 
@@ -424,12 +442,13 @@ def poll_gmail(cfg: GmailConfig) -> list[IncomingMessage]:
     except subprocess.TimeoutExpired:
         log.error(
             "Gmail check_inbox timed out after %ss "
-            "(script=%s, config=%s, limit=%s, since_days=%s).",
+            "(script=%s, config=%s, limit=%s, since_days=%s). Path check: %s.",
             timeout_seconds,
             check_script,
             cfg.config_path,
             cfg.limit,
             cfg.since_days,
+            _describe_imap_path(),
         )
         return []
 

@@ -101,6 +101,7 @@ uses [Semantic Versioning](https://semver.org/).
 - Answer `/_portfolio/*` itself from a vendored portfolio site seam (`crew_chief/portfolio/`), which replaces the old `theme/` copy, so the theme and top bar work with no Caddy in front: the owner-only site store first, then a pinned fallback copy. Add `/.portfolio` (ignored) and `config/portfolio-site.example.toml`. See traction-control `docs/portfolio-sites.md`.
 
 ### Added
+- A Gmail poll timeout now logs where the path to the mail server stopped (DNS, TCP connect, or past both).
 - `crew-chief calibrate`: Brier score and calibration error of saved decision runs, and Bayesian fusion weights
   fitted on a train run only.
 - `crew-chief store export` and `store import`: the result store as zstd, gzip or plain JSON Lines, and an
