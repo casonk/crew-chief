@@ -359,6 +359,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-score", action="store_true", help="Omit the accuracy-and-speed score columns."
     )
 
+    store_p = sub.add_parser("store", help="Archive or rebuild the benchmark result store.")
+    store_sub = store_p.add_subparsers(dest="store_command", required=True)
+    export_p = store_sub.add_parser(
+        "export", help="Write the results as JSON Lines (.zst, .gz or plain) or Parquet."
+    )
+    export_p.add_argument("out", help="Archive file, or a folder with --format parquet.")
+    export_p.add_argument("--format", choices=("jsonl", "parquet"), default="jsonl")
+    export_p.add_argument("--results", help="Result folder to archive (default: results/).")
+    import_p = store_sub.add_parser("import", help="Rebuild a store database from an archive.")
+    import_p.add_argument("archive")
+    import_p.add_argument("--db", required=True, help="SQLite store to create or update.")
+
     ui_p = sub.add_parser(
         "benchui",
         help="Serve the bench interface: tune scoring profiles, start and follow jobs.",
@@ -405,6 +417,33 @@ def _scoring_profiles(args) -> list:
         return scoring.load_profiles()
     except scoring.ScoringError:
         return []
+
+
+def _store(args) -> None:
+    from pathlib import Path
+
+    from crew_chief import resultstore
+
+    try:
+        if args.store_command == "export":
+            repo = Path(__file__).resolve().parents[2]
+            results = Path(args.results) if args.results else repo / "results"
+            if not results.is_dir():
+                raise resultstore.ArchiveError(f"no result folder {results}")
+            conn = resultstore.connect()
+            resultstore.import_dir(conn, results)
+            write = (
+                resultstore.export_parquet if args.format == "parquet" else resultstore.export_jsonl
+            )
+            counts = write(conn, Path(args.out))
+        else:
+            conn = resultstore.connect(args.db)
+            counts = resultstore.import_jsonl(conn, Path(args.archive))
+    except (resultstore.ArchiveError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    conn.close()
+    print(", ".join(f"{n} {table}" for table, n in counts.items()))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -670,6 +709,9 @@ def main(argv: list[str] | None = None) -> None:
 
     elif args.command == "gguf":
         _gguf(args)
+
+    elif args.command == "store":
+        _store(args)
 
     elif args.command in ("agent", "a"):
         logging.basicConfig(

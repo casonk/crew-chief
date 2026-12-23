@@ -12,9 +12,12 @@ a file is read again only when its content hash changed.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
+import importlib
 import json
 import math
+import os
 import sqlite3
 import statistics
 from collections import Counter
@@ -344,6 +347,116 @@ def import_file(conn: sqlite3.Connection, path: Path) -> str:
     IMPORTERS[kind](conn, cur.lastrowid, data)
     conn.commit()
     return "updated" if row else "new"
+
+
+ARCHIVE_FORMAT = "crew-chief-result-store"
+
+
+class ArchiveError(ValueError):
+    """An archive that cannot be written or read."""
+
+
+def _open_archive(path: Path, mode: str, name: str) -> Any:
+    """Open by the archive's *name*: ``.zst`` (Python 3.14), ``.gz`` or plain text."""
+    if name.endswith(".zst"):
+        try:
+            zstd = importlib.import_module("compression.zstd")
+        except ImportError as exc:
+            raise ArchiveError("zstd needs Python 3.14 or newer; use .jsonl.gz instead") from exc
+        return zstd.open(path, mode, encoding="utf-8")
+    if name.endswith(".gz"):
+        return gzip.open(path, mode, encoding="utf-8")
+    return path.open(mode.replace("t", ""), encoding="utf-8")
+
+
+def rows(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
+    """Every row of the store, in a stable order, with a run named by its source file, not its id."""
+    out = {
+        "runs": [
+            dict(r)
+            for r in conn.execute(
+                "SELECT source, kind, task, created, sha256, meta FROM runs ORDER BY source"
+            )
+        ]
+    }
+    for table in ("measures", "answers"):
+        cur = conn.execute(
+            f"SELECT runs.source, t.* FROM {table} t JOIN runs ON runs.id = t.run_id "
+            "ORDER BY runs.source, t.rowid"
+        )
+        out[table] = [{k: v for k, v in dict(r).items() if k != "run_id"} for r in cur]
+    return out
+
+
+def export_jsonl(conn: sqlite3.Connection, path: Path) -> dict[str, int]:
+    """Write the store as one JSON object per line; the file appears complete or not at all."""
+    data = rows(conn)
+    partial = path.with_name(f".{path.name}.partial")
+    try:
+        with _open_archive(partial, "wt", path.name) as fh:
+            header = {"format": ARCHIVE_FORMAT, "schema": SCHEMA_VERSION}
+            fh.write(json.dumps(header, sort_keys=True) + "\n")
+            for table, items in data.items():
+                for row in items:
+                    fh.write(json.dumps({"table": table, "row": row}, sort_keys=True) + "\n")
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
+    return {table: len(items) for table, items in data.items()}
+
+
+def import_jsonl(conn: sqlite3.Connection, path: Path) -> dict[str, int]:
+    """Load an archive, replacing runs of the same source, in one transaction."""
+    counts = {"runs": 0, "measures": 0, "answers": 0}
+    ids: dict[str, int] = {}
+    try:
+        with _open_archive(path, "rt", path.name) as fh, conn:
+            header = json.loads(fh.readline())
+            if header.get("format") != ARCHIVE_FORMAT or header.get("schema") != SCHEMA_VERSION:
+                raise ArchiveError(f"{path.name} is not a schema {SCHEMA_VERSION} store archive")
+            columns = {
+                t: {r[1] for r in conn.execute(f"PRAGMA table_info({t})")} - {"id", "run_id"}
+                for t in counts
+            }
+            for line in fh:
+                entry = json.loads(line)
+                table, row = entry["table"], dict(entry["row"])
+                source = row["source"]
+                if table != "runs":
+                    del row["source"]
+                if set(row) != columns[table]:
+                    raise ArchiveError(f"{path.name}: unexpected columns in {table}")
+                if table == "runs":
+                    conn.execute("DELETE FROM runs WHERE source = ?", (source,))
+                else:
+                    row["run_id"] = ids[source]
+                cur = conn.execute(
+                    f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+                    list(row.values()),
+                )
+                if table == "runs":
+                    ids[source] = cur.lastrowid
+                counts[table] += 1
+    except (OSError, EOFError, KeyError, TypeError, AttributeError, sqlite3.Error) as exc:
+        raise ArchiveError(f"cannot read {path.name}: {exc!r}") from exc
+    except json.JSONDecodeError as exc:
+        raise ArchiveError(f"cannot read {path.name}: {exc}") from exc
+    return counts
+
+
+def export_parquet(conn: sqlite3.Connection, directory: Path) -> dict[str, int]:
+    """``runs``, ``measures`` and ``answers`` as Parquet files. Needs pyarrow, which crew-chief
+    does not depend on."""
+    try:
+        pyarrow = importlib.import_module("pyarrow")
+        parquet = importlib.import_module("pyarrow.parquet")
+    except ImportError as exc:
+        raise ArchiveError("Parquet export needs the optional pyarrow package") from exc
+    data = rows(conn)
+    directory.mkdir(parents=True, exist_ok=True)
+    for table, items in data.items():
+        parquet.write_table(pyarrow.Table.from_pylist(items), directory / f"{table}.parquet")
+    return {table: len(items) for table, items in data.items()}
 
 
 def signature(directory: Path) -> tuple[tuple[str, int, int], ...]:

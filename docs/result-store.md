@@ -77,3 +77,15 @@ A decision run also renders `confusion.{html,csv,md,json}` (expected against ans
 The `private-results` folder has its own store file in the interface's state folder, so a private run never
 enters the shared one. List it with `/api/store/runs?dir=private` and render it with
 `/render/private/<run>/<chart>.<format>`.
+
+## Archive and Parquet
+
+```bash
+crew-chief store export results.jsonl.zst            # .gz or plain .jsonl also work
+crew-chief store import results.jsonl.zst --db store.sqlite
+crew-chief store export parquet/ --format parquet    # needs pyarrow, which is not a dependency
+```
+
+The archive holds one row per line, names each run by its source file and is byte-stable apart from
+`created`, which is the result file's modification time. zstd needs Python 3.14. Only `results/` is archived
+unless `--results` names another folder, so private runs are not included by accident.

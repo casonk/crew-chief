@@ -99,6 +99,8 @@ uses [Semantic Versioning](https://semver.org/).
 - Answer `/_portfolio/*` itself from a vendored portfolio site seam (`crew_chief/portfolio/`), which replaces the old `theme/` copy, so the theme and top bar work with no Caddy in front: the owner-only site store first, then a pinned fallback copy. Add `/.portfolio` (ignored) and `config/portfolio-site.example.toml`. See traction-control `docs/portfolio-sites.md`.
 
 ### Added
+- `crew-chief store export` and `store import`: the result store as zstd, gzip or plain JSON Lines, and an
+  optional Parquet export when `pyarrow` is installed.
 - Confusion and everyone-missed views for decision runs, and a separate result store for the private results
   folder.
 - The result store imports OCR benchmark reports, shows per-case character, word and field accuracy, and the

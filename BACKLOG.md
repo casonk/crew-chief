@@ -65,13 +65,12 @@ Mark items `[x]` when complete and move them to Done.
   by the train prior and was neutral to slightly worse. Check each model's calibration (Brier, reliability) before
   weighing it; try tempering the model's likelihood or the prior (a weight on each) and fit the weights on train only.
 
-- [ ] [manual:2026-10-31] **Archive the result store as zstd JSON Lines.** The store (`resultstore.py`) is SQLite,
-  so a diff-friendly, compact text archive of its rows (Python 3.14 has `compression.zstd` in the standard
-  library) would make a result set easy to commit, share and rebuild from. Add `store export` / `import`.
-
 - [ ] [manual:2026-10-31] **Parquet export for the result store.** Optional, only when `pyarrow` is installed (ask
   before installing it; crew-chief stays stdlib-only). Useful for pandas or DuckDB analysis of `measures` and
   `answers`; no speed gain at the current 6 MB of results.
+  Built 2026-12-23: `crew-chief store export DIR --format parquet`, tested against a stand-in for `pyarrow`, which
+  is not installed here. **Requires human:** approve installing `pyarrow`, then run the export once against the real
+  library and close this.
 
 - [ ] [manual:2026-10-31] **Serve reports from the store.** `report.py`, `test_benchmark.py` and `routerbench.render_svg`
   still write themed HTML and SVG at generation time (and `scripts/rerender_reports.py` exists to refresh them).
@@ -173,6 +172,11 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Done
 
+- [x] [manual:2026-10-31] **Archive the result store as zstd JSON Lines.** The store (`resultstore.py`) is SQLite,
+  so a diff-friendly, compact text archive of its rows (Python 3.14 has `compression.zstd` in the standard
+  library) would make a result set easy to commit, share and rebuild from. Add `store export` / `import`.
+  Done 2026-12-23: `crew-chief store export` and `store import`; a round trip of the current `results/` (122 runs)
+  was checked.
 - [x] [manual:2026-11-01] **Wire the decision benchmark into the live timer and check its first run.** `storage
   decision-bench` is called from `scripts/run_benchmark.sh` but has only been dry-run; confirm the first Sunday run
   finishes inside the unit's 2 h limit with the ECU lease, and that `last_decisions` is written for each model.
