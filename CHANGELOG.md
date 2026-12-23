@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and 
 uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed
+- CI: jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - Upgrade the in-cluster registry to 3.1.2 (security fixes), and record Cilium 1.20.5 with the upgrade steps in
   `docs/k3s-cilium-pilot.md`.
 - `deploy/deploy.sh` uses `set -eEuo pipefail` so an ERR trap also fires for failures inside functions (the deployment-modes contract), with a test.
