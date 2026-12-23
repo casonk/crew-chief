@@ -379,6 +379,13 @@ treat the vision latency as an upper bound until a leased rerun.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Result archive and calibration
+
+`crew-chief store export results.jsonl.zst` archives the benchmark results and `store import` rebuilds them
+([docs/result-store.md](docs/result-store.md)). `crew-chief calibrate` reports how far to trust each decision
+model's probabilities ([docs/task-benchmarks.md](docs/task-benchmarks.md)).
+
+
 ## License
 
 [MIT](LICENSE)
