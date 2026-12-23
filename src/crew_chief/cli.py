@@ -359,6 +359,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-score", action="store_true", help="Omit the accuracy-and-speed score columns."
     )
 
+    cal_p = sub.add_parser(
+        "calibrate",
+        help="Brier and reliability of saved decision results, and fitted fusion weights.",
+    )
+    cal_p.add_argument("suite", help="The suite file the results were run on.")
+    cal_p.add_argument("--test", required=True, help="taskbench result of --split test.")
+    cal_p.add_argument(
+        "--train", help="taskbench result of --split train, to fit the fusion weights."
+    )
+
     store_p = sub.add_parser("store", help="Archive or rebuild the benchmark result store.")
     store_sub = store_p.add_subparsers(dest="store_command", required=True)
     export_p = store_sub.add_parser(
@@ -712,6 +722,18 @@ def main(argv: list[str] | None = None) -> None:
 
     elif args.command == "store":
         _store(args)
+
+    elif args.command == "calibrate":
+        from pathlib import Path
+
+        from crew_chief import calibration, taskbench
+
+        try:
+            train = Path(args.train) if args.train else None
+            print(calibration.report(Path(args.suite), Path(args.test), train), end="")
+        except (calibration.CalibrationError, taskbench.TaskError, OSError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(1)
 
     elif args.command in ("agent", "a"):
         logging.basicConfig(

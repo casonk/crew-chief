@@ -245,3 +245,16 @@ select one option from a closed set, with calibrated probabilities. Locally:
 4. Record the winner per task in the serving policy.
 
 See `BACKLOG.md` for the tracked items.
+
+## Calibration and fitted fusion
+
+`bayes:<runner>` is `posterior ∝ prior × likelihood`. `crew-chief calibrate` reads saved results (no model is
+run) and reports accuracy, Brier score and expected calibration error for the model alone and fused:
+
+```bash
+crew-chief calibrate benchmarks/decisions/<suite>.json --test results/<test run>.json \
+    --train results/<train run>.json
+```
+
+With `--train` (a `taskbench --split train` run, scored leave-one-out) it also picks one exponent for the
+likelihood and one for the prior by Brier score on train, and scores them on test.

@@ -64,6 +64,11 @@ Mark items `[x]` when complete and move them to Done.
 - [ ] [manual:2026-11-01] **Calibrate the Bayesian fusion.** `bayes:<runner>` multiplies a model's probabilities
   by the train prior and was neutral to slightly worse. Check each model's calibration (Brier, reliability) before
   weighing it; try tempering the model's likelihood or the prior (a weight on each) and fit the weights on train only.
+  2026-12-23: `crew-chief calibrate` reports Brier and calibration error from saved runs and fits the two weights on
+  a train run. On the 2026-12-20 test runs the plain fusion made every model worse on backlog-triage (Brier 0.16 to
+  0.45) and better on message-routing. No standard-protocol train run is saved, so no weights are fitted yet.
+  **Requires human:** run `taskbench --split train` for the decision models on an idle GPU, then `calibrate
+  --train`.
 
 - [ ] [manual:2026-10-31] **Parquet export for the result store.** Optional, only when `pyarrow` is installed (ask
   before installing it; crew-chief stays stdlib-only). Useful for pandas or DuckDB analysis of `measures` and
