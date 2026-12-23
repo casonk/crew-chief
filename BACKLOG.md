@@ -152,6 +152,9 @@ Mark items `[x]` when complete and move them to Done.
   measurement on the model that serves structured tasks (the policy key
   exists), and the ExLlamaV3 / TabbyAPI container
   with the same benchmark. Ship as beta even if gains are small.
+  2026-12-23: the `serve --swap` unit is done (`scripts/install_serve_swap_systemd.sh`, start on demand; rendered,
+  not installed). **Requires human:** the `qwen3:32b` draft and `ngram-mod` measurements on an idle GPU, and pulling
+  and benchmarking the TabbyAPI container.
 
 - [ ] [manual:2026-10-21] **Jev reference run** (lower priority now that local
   decision models exist). With TypeSafe early access, run

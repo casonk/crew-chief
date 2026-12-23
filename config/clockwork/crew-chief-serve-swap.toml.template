@@ -1,0 +1,15 @@
+[[jobs]]
+name = "crew-chief-serve-swap"
+description = "crew-chief llama-swap: policy models behind one local endpoint (beta, start on demand)"
+scope = "user"
+service_type = "simple"
+working_directory = "__REPO_ROOT__"
+exec_start = "__REPO_ROOT__/scripts/run_serve_swap.sh"
+after = ["network.target"]
+restart = "on-failure"
+restart_sec = "30"
+standard_output = "journal"
+standard_error = "journal"
+
+[jobs.environment]
+PYTHONPATH = "__REPO_ROOT__/src"
