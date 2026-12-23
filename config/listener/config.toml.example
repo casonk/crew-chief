@@ -115,6 +115,12 @@ natural_language = true
 # OpenAI model to use.  Defaults to "gpt-4o".
 # openai_model = "gpt-4o"
 
+# OpenRouter: opt-in and metered. Set provider = "openrouter" (or add it to a chain) and a model.
+# The key comes from OPENROUTER_API_KEY or the auto-pass entry; the OpenAI key is never sent there.
+# openrouter_model = "vendor/model"
+# openrouter_api_key_env = "OPENROUTER_API_KEY"
+# openrouter_api_key_auto_pass_entry = "your-keepass-entry-path"
+
 # ── Claude CLI settings ──────────────────────────────────────────────────────
 # Model alias or full ID for the claude CLI.  Empty = CLI default.
 # claude_cli_model = ""

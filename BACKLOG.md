@@ -139,11 +139,18 @@ Mark items `[x]` when complete and move them to Done.
   `crew-chief code --frontend opencode` against Ollama's OpenAI-compatible
   endpoint and a session-control scanner for OpenCode's session store. See
   `docs/local-inference-roadmap.md`.
+  **Requires human:** approve installing OpenCode. Its published configuration has changed shape and documents no
+  way to pass it without a file, so the launcher and the session-control scanner (that repository) need the
+  installed program to verify against.
 
 - [ ] [manual:2026-10-21] **Roadmap phase 2: Codex `--oss` and OpenRouter.**
   Pull `gpt-oss:20b` and re-test `codex --oss` (a `qwen3:14b` trial made no
   edits). Add OpenRouter as an opt-in metered provider with the key held as a
   secret, for comparing local models with larger open-weight siblings.
+  2026-12-23: the OpenRouter provider is built (`provider = "openrouter"`, or `agent --provider openrouter --model
+  vendor/model`), never in a default chain, and never sent the OpenAI key; it has not been called live. **Requires
+  human:** create the OpenRouter account and key (metered), and pull `gpt-oss:20b` and re-test `codex --oss` on an
+  idle GPU.
 
 - [ ] [manual:2026-10-21] **Roadmap phase 3: remaining backends.** `llama-server`
   is served per policy (`crew-chief serve`) and its prompt cache, parallel

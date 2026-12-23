@@ -123,6 +123,15 @@ class LlmConfig:
     # Model ID for the OpenAI provider.
     openai_model: str = "gpt-4o"
 
+    # ------------------------------------------------------------------ #
+    # OpenRouter (opt-in, metered)                                         #
+    # ------------------------------------------------------------------ #
+    # Used only when "openrouter" is named as the provider or in a chain.
+    openrouter_api_key_env: str = "OPENROUTER_API_KEY"
+    openrouter_api_key_auto_pass_entry: str = ""
+    # Required: no default, so nothing is billed by accident.
+    openrouter_model: str = ""
+
 
 @dataclass
 class AgentConfig:
@@ -373,6 +382,9 @@ def load(path: str | Path) -> ListenerConfig:
         cfg.llm.openai_api_key_auto_pass_entry = _str(
             llm["openai_api_key_auto_pass_entry"], "llm.openai_api_key_auto_pass_entry"
         )
+    for key in ("openrouter_api_key_env", "openrouter_api_key_auto_pass_entry", "openrouter_model"):
+        if key in llm:
+            setattr(cfg.llm, key, _str(llm[key], f"llm.{key}"))
     if "openai_model" in llm:
         cfg.llm.openai_model = _str(llm["openai_model"], "llm.openai_model")
 

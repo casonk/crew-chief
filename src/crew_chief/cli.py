@@ -89,7 +89,15 @@ def build_parser() -> argparse.ArgumentParser:
     agent_p.add_argument(
         "--provider",
         default="fallback",
-        choices=["ollama", "claude-cli", "codex-cli", "anthropic", "openai", "fallback"],
+        choices=[
+            "ollama",
+            "claude-cli",
+            "codex-cli",
+            "anthropic",
+            "openai",
+            "openrouter",
+            "fallback",
+        ],  # fmt: skip
         help="LLM provider backend (default: fallback — tries ollama, claude-cli, anthropic).",
     )
     agent_p.add_argument(
@@ -790,6 +798,15 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 sys.exit(2)
             provider = OpenAIProvider(api_key=api_key, timeout=args.timeout)
+        elif args.provider == "openrouter":
+            from crew_chief.providers import OpenRouterProvider
+
+            if "/" not in args.model:
+                print(
+                    "Error: openrouter needs --model vendor/model (it is metered).", file=sys.stderr
+                )
+                sys.exit(2)
+            provider = OpenRouterProvider(model=args.model, timeout=args.timeout)
         else:
             provider = OllamaProvider(base_url=args.url, model=args.model, timeout=args.timeout)
 
