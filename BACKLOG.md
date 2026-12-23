@@ -61,11 +61,6 @@ Mark items `[x]` when complete and move them to Done.
   images and reports private, compare Tesseract with the selected vision model,
   and set promotion thresholds only after synthetic and real results agree.
 
-- [ ] [manual:2026-11-10] **Import OCR results into the result store and bench
-  UI.** `ocr-bench-*.json` is intentionally standalone in v1. Add the result
-  kind, per-case views, CER/WER/field measures, and a leased OCR job form after
-  the report schema has survived a live Tesseract/Ollama run.
-
 - [ ] [manual:2026-11-01] **Calibrate the Bayesian fusion.** `bayes:<runner>` multiplies a model's probabilities
   by the train prior and was neutral to slightly worse. Check each model's calibration (Brier, reliability) before
   weighing it; try tempering the model's likelihood or the prior (a weight on each) and fit the weights on train only.
@@ -187,6 +182,14 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Done
 
+- [x] [manual:2026-11-10] **Import OCR results into the result store and bench
+  UI.** `ocr-bench-*.json` is intentionally standalone in v1. Add the result
+  kind, per-case views, CER/WER/field measures, and a leased OCR job form after
+  the report schema has survived a live Tesseract/Ollama run.
+  Done 2026-12-23: `resultstore` imports `ocr-bench-*.json` (kind `ocrbench`),
+  `/render/<run>/cases.{html,csv,md,json}` gives CER, WER and field accuracy per case, the results list and profile
+  scoring include OCR reports, and the New run form starts an OCR job (an exclusive `ecu` lease when a runner is
+  `ollama:`). Checked with synthetic reports; no live job was started.
 - [x] [manual:2026-11-10] **Diagnose the coding failures from the saved results, then change something.**
   Two identical 300 s runs of `qwen3.5:27b` gave 2/9 and 0/9, so a third identical run would
   only add noise. Read the saved patches and tool traces for the trials that never edited

@@ -24,7 +24,7 @@ from typing import Any
 
 from crew_chief import taskbench
 
-SCHEMA_VERSION = 3  # 3 added the protocol to runs.meta; 2 added measures.tps and measures.extra; the store is derived, so a bump rebuilds it
+SCHEMA_VERSION = 4  # 4 imports OCR reports; 3 added the protocol to runs.meta; 2 added measures.tps and measures.extra; the store is derived, so a bump rebuilds it
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -68,6 +68,15 @@ def _kind(data: Any) -> str | None:
         if isinstance(data.get("strategies"), dict):
             return "routebench"
         results = data.get("results")
+        if (
+            isinstance(results, list)
+            and results
+            and all(
+                isinstance(r, dict) and {"case", "runner", "character_error_rate"} <= r.keys()
+                for r in results
+            )
+        ):
+            return "ocrbench"
         if (
             "schema_version" in data
             and isinstance(results, list)
@@ -176,6 +185,56 @@ def _testbench(conn: sqlite3.Connection, run_id: int, data: dict[str, Any]) -> N
             item += 1
 
 
+def _ocr_outcome(row: dict[str, Any]) -> str:
+    return "error" if row.get("error") else "passed" if row.get("passed") else "failed"
+
+
+def _ocrbench(conn: sqlite3.Connection, run_id: int, data: dict[str, Any]) -> None:
+    """A runner's pass rate over the cases is its accuracy; each case keeps its error rates."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in data["results"]:
+        groups.setdefault(row["runner"], []).append(row)
+    for runner, rows in groups.items():
+        times = [float(r.get("elapsed_ms") or 0.0) for r in rows]
+        _measure(
+            conn, run_id, runner, n=len(rows),
+            accuracy=sum(bool(r.get("passed")) for r in rows) / len(rows),
+            ms_mean=statistics.fmean(times), ms_median=statistics.median(times),
+            ms_p90=_percentile90(times),
+        )  # fmt: skip
+        for item, (row, ms) in enumerate(zip(rows, times, strict=True)):
+            _measure(
+                conn, run_id, runner, str(row["case"]), "outcome", n=1,
+                accuracy=float(bool(row.get("passed"))), ms_mean=ms,
+                extra={
+                    "outcome": _ocr_outcome(row),
+                    "cer": row.get("character_error_rate"),
+                    "wer": row.get("word_error_rate"),
+                    "field_accuracy": row.get("field_accuracy"),
+                    "error": row.get("error") or "",
+                },
+            )  # fmt: skip
+            conn.execute(
+                "INSERT INTO answers VALUES (?,?,?,?,?,?,?,?,?)",
+                (run_id, runner, str(row["case"]), item, "outcome", _ocr_outcome(row), "passed",
+                 None, ms),
+            )  # fmt: skip
+
+
+def ocr_cases(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """One row per OCR case and runner: outcome, character and word error rate, field accuracy."""
+    cur = conn.execute(
+        """SELECT task AS "case", performer, ms_mean AS ms, extra FROM measures
+           WHERE run_id = ? AND question = 'outcome' ORDER BY task, performer""",
+        (run_id,),
+    )
+    out = []
+    for r in cur:
+        row = dict(r)
+        out.append(row | json.loads(row.pop("extra")))
+    return out
+
+
 def _speedbench(conn: sqlite3.Connection, run_id: int, data: list[dict[str, Any]]) -> None:
     """Inference speed: one row per model and prompt; tokens per second and time to first token."""
     for r in data:
@@ -216,6 +275,7 @@ IMPORTERS = {
     "taskbench": _taskbench,
     "routebench": _routebench,
     "testbench": _testbench,
+    "ocrbench": _ocrbench,
     "speedbench": _speedbench,
     "enginebench": _enginebench,
 }
@@ -228,6 +288,8 @@ def _task_names(kind: str, data: Any) -> list[str]:
         return list(data.get("tasks", []))
     if kind == "testbench":
         return sorted({str(r.get("task", "")) for r in data["results"]})
+    if kind == "ocrbench":
+        return [str((data.get("suite") or {}).get("name", ""))]
     return []
 
 
