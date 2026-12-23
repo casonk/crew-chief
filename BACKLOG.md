@@ -14,41 +14,40 @@ Mark items `[x]` when complete and move them to Done.
   1.20 lists 1.33 to 1.36 and 1.21 was still a pre-release on 2026-11-30. First read the Kubernetes 1.37 urgent
   upgrade notes and back up the K3s datastore. The upgrade needs root, so hand it over as one script with `--dry-run`.
   Upgrade steps for Cilium and the registry are in `docs/k3s-cilium-pilot.md`.
+
 - [ ] [manual:2026-11-15] **Watch the first scheduled K3s-trigger runs, then close this.** The daily FRED refresh
   (Monday 07:27), the Schwab token feeder (Monday 16:15) and the tradility refresh that follows it (about 16:34),
   and the weekly Zillow refresh with its README pull request (Saturday 08:00) have only been run by hand so far.
   Check `journalctl --user -u <unit>` for a "started job" and a "succeeded" line, the data files' modification times,
   and, for Zillow, that the publish post-step still opens its PR. The hourly shock-relay digest and the 30-minute poll
   have already fired on schedule.
+
 - [ ] [manual:2026-11-15] **Name the trigger drop-in `zz-k3s-run.conf` and check the effective `ExecStart` in the
   zillow-public-data, fred-public-data and shock-relay hand-overs.** They still install `20-k3s-run.conf` without the
   check that `handover.sh pod-on` in tradility now has (copy it from the `triggered` scaffold in traction-control). A later
   `local.conf` that sets `ExecStart` would silently beat the old name, as it did once for tradility. About 20 minutes
   each; re-run `deploy/deploy.sh --mode k3s up` in the repository afterwards.
+
 - [ ] [manual:2026-11-15] **Reboot once and confirm everything comes back.** K3s and Cilium, the registry mirror, the
   loopback forwarders and bridges (GPS trace, intake extractor, torrent web UI and its Transmission RPC forwarder), the
   trigger drop-ins and timers, and the Schwab token feeder. Then `deploy/deploy.sh --mode k3s status` in each repository
   and its `verify.sh`. Also covers the pending check that the SSH key loader unit starts at login.
+
 - [ ] [manual:2026-11-15] **Torrent web UI in K3s: confirm from the phone, and decide on the restart button.** The pod
   reaches Transmission through a user socket on the pod-network address; adding a magnet and pausing a torrent should
   work as before. The "Restart Transmission service" button is hidden in K3s mode because it needs host `sudo`; if it
   is missed, add a narrow host-side helper rather than giving the pod privileges.
+
 - [ ] [manual:2026-11-15] **Candidates not yet investigated for K3s:** the Stratum proxy (see bit-byte-block's backlog)
   and the daily career job (see career's). Everything else reviewed stays on the host on purpose: it reads or controls
   the machine (hardware monitors, VPN, ingress, the SMB share), runs AI agents with repository write access, needs
   host-labelled folders (the intake report's receipts), or measures the host itself (the network snapshot).
+
 - [ ] [manual:2026-11-13] **K3s and Cilium listener pilot, phase 2.** Phase 1 is proven (2026-11-15):
   `verify.sh` passes all nine probes, a trusted request is answered from the pod, an untrusted sender is
   ignored. Open: disable the host `crew-chief-listener.service` so it cannot poll the same mailbox, find the
   cause of the intermittent 30 s `check_inbox` timeouts (about 20 on 2026-11-14), then Signal and a route to
   the host's local models.
-- [ ] [manual:2026-11-10] **Diagnose the coding failures from the saved results, then change something.**
-  Two identical 300 s runs of `qwen3.5:27b` gave 2/9 and 0/9, so a third identical run would
-  only add noise. Read the saved patches and tool traces for the trials that never edited
-  (service reply loop guard, Signal and Gmail one-time-code) and the invalid edit attempts
-  (Archility shell tokens), and form a hypothesis. Run the next sweep only for a new model, a
-  new task, or a changed parameter (prompt, tool set, `max_iterations`, context size,
-  temperature), and use `--resume` and the review cache.
 
 - [ ] [manual:2026-11-10] **Time the vision OCR run under an ecu lease.** The first
   `qwen3.5:27b` run took a median 42 s per image with no GPU sampling during it. Run
@@ -180,9 +179,25 @@ Mark items `[x]` when complete and move them to Done.
 
 - [ ] **vLLM inference backend** `[manual:2026-06-17]` — evaluate replacing Ollama with vLLM for higher throughput via paged attention and continuous batching. RTX 3090 24GB is capable. Worth testing on qwen3:14b and qwen3:32b. Primary benefit is concurrent request handling; for serialized personal-assistant use Ollama is sufficient. Benchmark: tokens/sec and TTFT vs Ollama at Q4_K_M. Reference: vllm-project/vllm, `vllm serve <model> --quantization awq`.
 
+- [ ] [manual:2026-12-23] **Re-run the coding sweep with the paged read and search tools.** Same model, tasks and
+  timeout as the 2026-11-11 run, so the tool set is the only change; `max_iterations=12` is the next suspect.
+  **Requires human:** run it on an idle GPU.
+
 ## In Progress
 
 ## Done
 
+- [x] [manual:2026-11-10] **Diagnose the coding failures from the saved results, then change something.**
+  Two identical 300 s runs of `qwen3.5:27b` gave 2/9 and 0/9, so a third identical run would
+  only add noise. Read the saved patches and tool traces for the trials that never edited
+  (service reply loop guard, Signal and Gmail one-time-code) and the invalid edit attempts
+  (Archility shell tokens), and form a hypothesis. Run the next sweep only for a new model, a
+  new task, or a changed parameter (prompt, tool set, `max_iterations`, context size,
+  temperature), and use `--resume` and the review cache.
+  Done 2026-12-23: read the saved traces of both 300 s runs. `read_file` returned only the first 12000 characters
+  with no way to page or search, so most of `listener.py` (42 000 characters) was invisible; the service-reply,
+  Signal and Gmail trials never edited and said the file was truncated. The invalid edits there follow from the same
+  limit, and several runs also used up `max_iterations=12`. The benchmark agent now pages `read_file` and has
+  `search`; reports record the tool set and `--resume` refuses to mix them.
 - [x] [manual:2026-12-23] **Upload build artifacts from CI.** The `build` job keeps the wheel and sdist for 14 days.
 - [x] [manual:2026-12-23] **Run CI jobs only when relevant files change.** Jobs are skipped when a change cannot affect them (rules in `ci.yml`).

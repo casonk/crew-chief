@@ -127,6 +127,9 @@ uses [Semantic Versioning](https://semver.org/).
   them.
 
 ### Fixed
+- The repair benchmark agent could see only the first 12 000 characters of a file. `read_file` now returns long
+  files in parts, a `search` tool finds lines, and reports record the tool set so `--resume` refuses to mix
+  trials.
 
 - The weekly benchmark (`scripts/run_benchmark.sh`) now runs under an exclusive
   ECU lease. Without one it shared the GPU with other jobs, recorded first-token
