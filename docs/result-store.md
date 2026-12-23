@@ -68,3 +68,12 @@ theme's colours, and with no theme the file follows the viewer's light or dark s
   `resultstore.performers` / `tasks` or a query of its own.
 - **A new result kind** needs a branch in `resultstore._kind` and an importer that writes `measures` (and
   `answers` when there are per-item rows).
+
+## Item views and private results
+
+A decision run also renders `confusion.{html,csv,md,json}` (expected against answered, per performer) and
+`missed.{…}` (the items no performer answered correctly). An OCR run renders `cases.{…}`.
+
+The `private-results` folder has its own store file in the interface's state folder, so a private run never
+enters the shared one. List it with `/api/store/runs?dir=private` and render it with
+`/render/private/<run>/<chart>.<format>`.

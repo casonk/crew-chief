@@ -378,6 +378,45 @@ def run_for_source(conn: sqlite3.Connection, source: str) -> int | None:
     return row["id"] if row else None
 
 
+def confusion(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """How often each performer gave each answer for each expected one (decision runs only)."""
+    cur = conn.execute(
+        """SELECT a.task, a.question, a.performer, a.expected, a.value AS answered,
+                  COUNT(*) AS count
+           FROM answers a JOIN runs r ON r.id = a.run_id
+           WHERE a.run_id = ? AND r.kind = 'taskbench'
+           GROUP BY a.task, a.question, a.performer, a.expected, a.value
+           ORDER BY a.task, a.question, a.performer, a.expected, a.value""",
+        (run_id,),
+    )
+    return [dict(r) for r in cur]
+
+
+def missed(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """The items of a decision run that no performer answered correctly."""
+    cur = conn.execute(
+        """SELECT a.task, a.question, a.item, a.expected, a.performer, a.value
+           FROM answers a JOIN runs r ON r.id = a.run_id
+           WHERE a.run_id = ? AND r.kind = 'taskbench'
+           ORDER BY a.task, a.question, a.item, a.performer""",
+        (run_id,),
+    )
+    items: dict[tuple[str, str, int], list[sqlite3.Row]] = {}
+    for r in cur:
+        items.setdefault((r["task"], r["question"], r["item"]), []).append(r)
+    return [
+        {
+            "task": task,
+            "question": question,
+            "item": item,
+            "expected": rows[0]["expected"],
+            "answers": "; ".join(f"{r['performer']}={r['value']}" for r in rows),
+        }
+        for (task, question, item), rows in items.items()
+        if all(r["value"] != r["expected"] for r in rows)
+    ]
+
+
 def performers(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
     """One row per performer: accuracy weighted by items, mean macro F1 and latency.
 

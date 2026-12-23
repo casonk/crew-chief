@@ -687,7 +687,7 @@ class ProxyTests(AppCase):
         page = self.call("/view/results/taskbench-demo.md")[1].decode()
         strip = page.split('aria-label="Formats"')[1].split("</span>")[0]
         names = re.findall(r"<(?:a|b)[^>]*>(\w+)</(?:a|b)>", strip)
-        self.assertEqual(names, ["html", "json", "md", "svg", "bars", "csv"])
+        self.assertEqual(names, ["html", "json", "md", "svg", "bars", "csv", "confusion", "missed"])
         self.assertEqual(len(names), len(set(names)))
         self.assertNotIn("render:", page)
         self.assertIn('aria-current="page">md</b>', page)

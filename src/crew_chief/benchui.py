@@ -758,22 +758,29 @@ class BenchApp:
         self.results_dirs["private"].mkdir(parents=True, exist_ok=True)
         self.profiles = ProfileStore(state / "profiles.toml")
         self.jobs = JobManager(state, self.results_dirs, self.profiles)
-        self.store_path = state / "store.sqlite"
+        # One store per results folder: a private run never enters the shared store.
+        self.store_paths = {
+            "results": state / "store.sqlite",
+            "private": state / "store-private.sqlite",
+        }
         self._store_lock = threading.Lock()
-        self._store_sig: tuple | None = None
+        self._store_sigs: dict[str, tuple] = {}
 
-    def store(self) -> sqlite3.Connection:
-        """A connection to the result store, brought up to date when ``results/`` changed.
+    def store(self, label: str = "results") -> sqlite3.Connection:
+        """A connection to one folder's result store, brought up to date when the folder changed.
 
         The store is derived from the JSON files (see ``resultstore``), so it can be deleted
         and rebuilt; a connection per request keeps the threaded server simple.
         """
-        signature = resultstore.signature(self.public)
-        conn = resultstore.connect(self.store_path)
+        if label not in self.store_paths:
+            raise BenchError("dir must be results or private")
+        directory = self.results_dirs[label]
+        signature = resultstore.signature(directory)
+        conn = resultstore.connect(self.store_paths[label])
         with self._store_lock:
-            if signature != self._store_sig:
-                resultstore.import_dir(conn, self.public)
-                self._store_sig = signature
+            if signature != self._store_sigs.get(label):
+                resultstore.import_dir(conn, directory)
+                self._store_sigs[label] = signature
         return conn
 
     def locate(self, file: Path) -> tuple[str, str] | None:
@@ -792,13 +799,12 @@ class BenchApp:
         directory = self.results_dirs.get(label)
         if directory is None:
             return []
-        run_id = None
-        if label == "results":
-            conn = self.store()
-            try:
-                run_id = resultstore.run_for_source(conn, f"{stem}.json")
-            finally:
-                conn.close()
+        conn = self.store(label)
+        try:
+            run_id = resultstore.run_for_source(conn, f"{stem}.json")
+        finally:
+            conn.close()
+        base = "/render" if label == "results" else f"/render/{label}"
 
         def saved(suffix: str) -> bool:
             return (directory / f"{stem}{suffix}").is_file()
@@ -807,22 +813,25 @@ class BenchApp:
         if saved(".html"):
             views.append(("html", f"/files/{label}/{stem}.html"))
         elif run_id:
-            views.append(("html", f"/render/{run_id}/table.html"))
+            views.append(("html", f"{base}/{run_id}/table.html"))
         if saved(".json"):
             views.append(("json", f"/view/{label}/{stem}.json"))
         if saved(".md"):
             views.append(("md", f"/view/{label}/{stem}.md"))
         elif run_id:
-            views.append(("md", f"/render/{run_id}/table.md"))
+            views.append(("md", f"{base}/{run_id}/table.md"))
         if saved(".svg"):
             views.append(("svg", f"/view/{label}/{stem}.svg"))
         elif run_id:
-            views.append(("svg", f"/render/{run_id}/scatter.svg"))
+            views.append(("svg", f"{base}/{run_id}/scatter.svg"))
         if run_id and stem.startswith("ocr-"):
-            views.append(("cases", f"/render/{run_id}/cases.html"))
+            views.append(("cases", f"{base}/{run_id}/cases.html"))
         if run_id:
-            views.append(("bars", f"/render/{run_id}/bars.svg"))
-            views.append(("csv", f"/render/{run_id}/table.csv"))
+            views.append(("bars", f"{base}/{run_id}/bars.svg"))
+            views.append(("csv", f"{base}/{run_id}/table.csv"))
+        if run_id and stem.startswith("taskbench-"):
+            views.append(("confusion", f"{base}/{run_id}/confusion.html"))
+            views.append(("missed", f"{base}/{run_id}/missed.html"))
         return views
 
     def tabs(self, label: str, stem: str, current: str, inline: bool = False) -> str:
@@ -1012,30 +1021,34 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return self._send(200, files_page(names), "text/html; charset=utf-8")
             if path == "/api/store/runs":
-                conn = app.store()
+                folder = (parse_qs(urlparse(self.path).query).get("dir") or ["results"])[0]
+                conn = app.store(folder)
                 try:
                     return self._json({"runs": resultstore.runs(conn), "formats": render.CHARTS})
                 finally:
                     conn.close()
             if path.startswith("/render/"):
-                match = re.fullmatch(r"(\d+)/([a-z]+)\.([a-z]+)", path[len("/render/") :])
+                match = re.fullmatch(
+                    r"(?:(private)/)?(\d+)/([a-z]+)\.([a-z]+)", path[len("/render/") :]
+                )
                 if match is None:
                     raise BenchError(
                         "use /render/<run>/<chart>.<format>, e.g. /render/3/scatter.svg"
                     )
-                run_id, chart, fmt = int(match.group(1)), match.group(2), match.group(3)
+                folder = match.group(1) or "results"
+                run_id, chart, fmt = int(match.group(2)), match.group(3), match.group(4)
                 query = parse_qs(urlparse(self.path).query)
                 theme_name = (query.get("theme") or [None])[0]
-                conn = app.store()
+                conn = app.store(folder)
                 try:
                     row = conn.execute("SELECT source FROM runs WHERE id = ?", (run_id,)).fetchone()
                     stem = Path(row["source"]).stem if row else None
                     tabs = (
-                        app.tabs("results", stem, render.VIEW_KEYS.get((chart, fmt), ""))
+                        app.tabs(folder, stem, render.VIEW_KEYS.get((chart, fmt), ""))
                         if stem
                         else ""
                     )
-                    body, ctype = render.render(conn, run_id, chart, fmt, theme_name, tabs)
+                    body, ctype = render.render(conn, run_id, chart, fmt, theme_name, tabs, folder)
                 except render.RenderError as exc:
                     raise BenchError(str(exc)) from exc
                 finally:

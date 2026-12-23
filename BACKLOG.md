@@ -77,11 +77,6 @@ Mark items `[x]` when complete and move them to Done.
   before installing it; crew-chief stays stdlib-only). Useful for pandas or DuckDB analysis of `measures` and
   `answers`; no speed gain at the current 6 MB of results.
 
-- [ ] [manual:2026-10-31] **Per-item views and the private results folder for the result store.** Every public
-  result kind is imported now (taskbench, routebench, test-bench, inference speed, engine matrix); the interface's
-  private results folder is not. Add per-item views from `answers` (a confusion matrix, the items every model got
-  wrong) and decide how private runs are named in the store without leaking them into the shared one.
-
 - [ ] [manual:2026-10-31] **Serve reports from the store.** `report.py`, `test_benchmark.py` and `routerbench.render_svg`
   still write themed HTML and SVG at generation time (and `scripts/rerender_reports.py` exists to refresh them).
   Once the store covers their data, serve them from `/render/` and stop writing static copies.
@@ -182,6 +177,12 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Done
 
+- [x] [manual:2026-10-31] **Per-item views and the private results folder for the result store.** Every public
+  result kind is imported now (taskbench, routebench, test-bench, inference speed, engine matrix); the interface's
+  private results folder is not. Add per-item views from `answers` (a confusion matrix, the items every model got
+  wrong) and decide how private runs are named in the store without leaking them into the shared one.
+  Done 2026-12-23: `/render/<run>/confusion.*` and `missed.*` show per-item answers; private results have their own
+  store file, served at `/render/private/...` and listed with `?dir=private`.
 - [x] [manual:2026-11-10] **Import OCR results into the result store and bench
   UI.** `ocr-bench-*.json` is intentionally standalone in v1. Add the result
   kind, per-case views, CER/WER/field measures, and a leased OCR job form after
