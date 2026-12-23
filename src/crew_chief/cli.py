@@ -921,9 +921,7 @@ def _storage(args: argparse.Namespace) -> None:
                         failed = True
                         print(f"  {suite.name} failed", file=sys.stderr)
                 if not failed:
-                    for name in due_models:
-                        if name in state:  # a model not tracked on any tier has no state to keep
-                            state[name]["last_decisions"] = today.isoformat()
+                    ms.record_decisions(state, due_models, today)
         elif args.storage_command == "bench-due":
             pending = ms.due(policy, state, today)
             if not pending:

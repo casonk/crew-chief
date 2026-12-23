@@ -131,6 +131,8 @@ uses [Semantic Versioning](https://semver.org/).
   them.
 
 ### Fixed
+- `storage decision-bench` now records `last_decisions` and applies the warm and cold cadence: untagged policy
+  names are matched to the `:latest` entries in the storage state.
 - The repair benchmark agent could see only the first 12 000 characters of a file. `read_file` now returns long
   files in parts, a `search` tool finds lines, and reports record the tool set so `--resume` refuses to mix
   trials.

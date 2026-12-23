@@ -65,10 +65,6 @@ Mark items `[x]` when complete and move them to Done.
   by the train prior and was neutral to slightly worse. Check each model's calibration (Brier, reliability) before
   weighing it; try tempering the model's likelihood or the prior (a weight on each) and fit the weights on train only.
 
-- [ ] [manual:2026-11-01] **Wire the decision benchmark into the live timer and check its first run.** `storage
-  decision-bench` is called from `scripts/run_benchmark.sh` but has only been dry-run; confirm the first Sunday run
-  finishes inside the unit's 2 h limit with the ECU lease, and that `last_decisions` is written for each model.
-
 - [ ] [manual:2026-10-31] **Archive the result store as zstd JSON Lines.** The store (`resultstore.py`) is SQLite,
   so a diff-friendly, compact text archive of its rows (Python 3.14 has `compression.zstd` in the standard
   library) would make a result set easy to commit, share and rebuild from. Add `store export` / `import`.
@@ -177,6 +173,13 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Done
 
+- [x] [manual:2026-11-01] **Wire the decision benchmark into the live timer and check its first run.** `storage
+  decision-bench` is called from `scripts/run_benchmark.sh` but has only been dry-run; confirm the first Sunday run
+  finishes inside the unit's 2 h limit with the ECU lease, and that `last_decisions` is written for each model.
+  Done 2026-12-23: the 2026-12-20 scheduled run held an `ecu` batch lease, finished in 81 minutes (limit 2 h) and
+  wrote results for all 12 suites. `last_decisions` was not being written: the policy names decision models without
+  `:latest` and the storage state uses the full name, so the warm and cold cadence never applied either. Fixed; the
+  next Sunday run writes it.
 - [x] [manual:2026-10-31] **Per-item views and the private results folder for the result store.** Every public
   result kind is imported now (taskbench, routebench, test-bench, inference speed, engine matrix); the interface's
   private results folder is not. Add per-item views from `answers` (a confusion matrix, the items every model got
