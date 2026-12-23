@@ -190,3 +190,8 @@ model = "clef-flash"
 evidence = ["results/taskbench-message-routing-20261022-systemone.md", "results/taskbench-splits-20261029.md"]
 reviewed = "2026-10-29"
 note = "dev 0.97/1.00/0.93 at 120 ms/item; held-out (10 items) 0.90/1.00/1.00 and nimble ties or beats it there, so re-check with a larger held-out set"
+
+[models."bge-m3:latest"]
+status = "unreviewed"
+backend = "ollama"
+note = "embedding model for semantic search; not benchmarked"
