@@ -16,7 +16,7 @@ from crew_chief.providers.base import (
 from crew_chief.providers.cli import ClaudeCliProvider, CodexCliProvider
 from crew_chief.providers.ollama import OllamaProvider
 from crew_chief.providers.openai import _DEFAULT_MODEL as _DEFAULT_OPENAI_MODEL
-from crew_chief.providers.openai import OpenAIProvider
+from crew_chief.providers.openai import OpenAIProvider, OpenRouterProvider
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +28,7 @@ __all__ = [
     "FallbackProvider",
     "OllamaProvider",
     "OpenAIProvider",
+    "OpenRouterProvider",
     "Provider",
     "ProviderUnavailableError",
     "ToolParam",
@@ -231,9 +232,22 @@ def _build_single_provider(name: str, cfg: Any, task: str = "") -> Any:
             max_tokens=max_tokens,
         )
 
+    if name == "openrouter":
+        api_key = _resolve_api_key(
+            getattr(cfg, "openrouter_api_key_env", "OPENROUTER_API_KEY"),
+            getattr(cfg, "openrouter_api_key_auto_pass_entry", ""),
+            getattr(cfg, "auto_pass_env_file", ""),
+        )
+        return OpenRouterProvider(
+            api_key=api_key,
+            model=getattr(cfg, "openrouter_model", ""),
+            timeout=cfg.timeout_seconds,
+            max_tokens=getattr(cfg, "max_tokens", 4096),
+        )
+
     raise ValueError(
         f"Unknown provider name {name!r}.  "
-        "Supported: 'ollama', 'claude-cli', 'codex-cli', 'anthropic', 'openai', 'fallback'."
+        "Supported: 'ollama', 'claude-cli', 'codex-cli', 'anthropic', 'openai', 'openrouter', 'fallback'."
     )
 
 

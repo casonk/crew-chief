@@ -27,6 +27,7 @@ import os
 import queue
 import re
 import secrets
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -56,7 +57,16 @@ RUNNER = re.compile(
     r"(rules|bayes|jev|(bayes:)?(ollama|llamacpp|systemone):[A-Za-z0-9][A-Za-z0-9._:/-]{0,80})"
 )
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}")
-RESULT_KINDS = ("taskbench", "routebench")
+RESULT_KINDS = ("taskbench", "routebench", "ocrbench")
+# A result file's first name part, and the kind it holds.
+FILE_KINDS = {"taskbench": "taskbench", "routebench": "routebench", "ocr": "ocrbench"}
+OCR_SUITES_DIR = REPO_ROOT / "benchmarks" / "ocr"
+OCR_RUNNER = re.compile(r"tesseract|ollama:[A-Za-z0-9][A-Za-z0-9._:/-]{0,100}")
+# Latency is only meaningful on an idle GPU: GPU runners wait for an exclusive ecu lease.
+LEASE = (
+    "run", "--gpu", "exclusive", "--own-gpu-process", "ollama",
+    "--own-gpu-process", "llama-server", "--max-wait", "45m", "--",
+)  # fmt: skip
 SERVED_SUFFIXES = {
     ".md": "text/plain; charset=utf-8",
     ".json": "application/json",
@@ -307,6 +317,19 @@ def result_entries(document: Any) -> tuple[str, dict[str, tuple[float, float, fl
             if entry is not None:
                 entries[item["runner"]] = entry
         return "taskbench", entries
+    if isinstance(document, dict) and "summary" in document and "results" in document:
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for row in document["results"]:
+            groups.setdefault(row["runner"], []).append(row)
+        entries = {}
+        for name, rows in groups.items():
+            times = sorted(float(r["elapsed_ms"]) for r in rows)
+            entries[name] = (
+                sum(bool(r["passed"]) for r in rows) / len(rows),
+                sum(times) / len(times),
+                times[-(len(times) // 10) - 1],
+            )
+        return "ocrbench", entries
     if isinstance(document, dict) and "strategies" in document:
         entries = {
             name: (s["accuracy"], s["ms_mean"], s["ms_p90"])
@@ -314,7 +337,7 @@ def result_entries(document: Any) -> tuple[str, dict[str, tuple[float, float, fl
             if name != "oracle" and s.get("accuracy") is not None
         }
         return "routebench", entries
-    raise BenchError("not a taskbench or routebench result")
+    raise BenchError("not a taskbench, routebench or OCR result")
 
 
 def rescore(
@@ -341,13 +364,33 @@ def available_suites(suites_dir: Path = SUITES_DIR) -> list[str]:
     return sorted(p.stem for p in suites_dir.glob("*.json"))
 
 
+def _validate_ocr(spec: dict[str, Any]) -> dict[str, Any]:
+    known = available_suites(OCR_SUITES_DIR)
+    picked, runners = spec.get("suites"), spec.get("runners")
+    if not isinstance(picked, list) or not picked or any(s not in known for s in picked):
+        raise BenchError("pick at least one OCR suite")
+    if not isinstance(runners, list) or not runners or len(runners) > 12:
+        raise BenchError("pick between 1 and 12 runners")
+    for runner in runners:
+        if not isinstance(runner, str) or not OCR_RUNNER.fullmatch(runner):
+            raise BenchError(f"bad OCR runner {runner!r}: tesseract or ollama:<model>")
+    return {
+        "kind": "ocrbench",
+        "suites": list(dict.fromkeys(picked)),
+        "runners": list(dict.fromkeys(runners)),
+        "private": bool(spec.get("private")),
+    }
+
+
 def validate_spec(spec: Any, suites: list[str]) -> dict[str, Any]:
     """The job a request describes, or BenchError. Nothing in it reaches a shell."""
     if not isinstance(spec, dict):
         raise BenchError("job spec must be an object")
     kind = spec.get("kind")
     if kind not in RESULT_KINDS:
-        raise BenchError("kind must be taskbench or routebench")
+        raise BenchError("kind must be taskbench, routebench or ocrbench")
+    if kind == "ocrbench":
+        return _validate_ocr(spec)
     picked = spec.get("suites")
     if not isinstance(picked, list) or not picked:
         raise BenchError("pick at least one suite")
@@ -396,6 +439,24 @@ def build_steps(
     spec: dict[str, Any], out_dir: Path, profiles_path: Path | None, suites_dir: Path = SUITES_DIR
 ) -> list[list[str]]:
     """The command lines a job runs, one after the other."""
+    if spec["kind"] == "ocrbench":
+        script = str(REPO_ROOT / "scripts" / "ocr_benchmark.py")
+        runner_args = [a for r in spec["runners"] for a in ("--runner", r)]
+        ecu = shutil.which("ecu")
+        lease = [ecu, *LEASE] if ecu and any(r != "tesseract" for r in spec["runners"]) else []
+        return [
+            [
+                *lease,
+                sys.executable,
+                script,
+                "--suite",
+                str(OCR_SUITES_DIR / f"{suite}.json"),
+                *runner_args,
+                "--out",
+                str(out_dir),
+            ]  # fmt: skip
+            for suite in spec["suites"]
+        ]
     base = [sys.executable, "-m", "crew_chief"]
     tail = ["--out", str(out_dir)]
     if profiles_path is not None and profiles_path.is_file():
@@ -423,6 +484,10 @@ def build_steps(
         [*base, "routebench", *paths, *candidates, "--router", router, *thresholds, *tail]
         for router in spec["routers"]
     ]
+
+
+def ocr_cases_in(suite: str) -> int:
+    return len(json.loads((OCR_SUITES_DIR / f"{suite}.json").read_text(encoding="utf-8"))["cases"])
 
 
 def gpu_used_mib() -> int | None:
@@ -527,9 +592,13 @@ class JobManager:
             "steps": steps,
             "step": 0,
             "units_total": (
-                len(spec["suites"]) * len(spec["runners"])
-                if spec["kind"] == "taskbench"
-                else len(spec["runners"]) + 1
+                sum(ocr_cases_in(s) for s in spec["suites"]) * len(spec["runners"])
+                if spec["kind"] == "ocrbench"
+                else (
+                    len(spec["suites"]) * len(spec["runners"])
+                    if spec["kind"] == "taskbench"
+                    else len(spec["runners"]) + 1
+                )
             ),
             "units_done": 0,
             "current": "",
@@ -629,10 +698,11 @@ class JobManager:
                 for suffix in (".json", ".md", ".svg")
                 if (out_dir / f"{stem}{suffix}").is_file()
             ]
+        started = "[" if record.get("kind") == "ocrbench" else "running "
         self._update(
             job_id,
             units_done=min(
-                record["units_total"], sum(1 for line in lines if line.startswith("running "))
+                record["units_total"], sum(1 for line in lines if line.startswith(started))
             ),
             current=lines[-1][:200] if lines else "",
             outputs=list(dict.fromkeys(outputs)),
@@ -647,8 +717,8 @@ def list_results(results_dirs: dict[str, Path], jobs: list[dict[str, Any]]) -> l
     rows = []
     for label, directory in results_dirs.items():
         for path in directory.glob("*.json"):
-            kind = path.name.split("-", 1)[0]
-            if kind not in RESULT_KINDS:
+            kind = FILE_KINDS.get(path.name.split("-", 1)[0])
+            if kind is None:
                 continue
             rows.append(
                 {
@@ -688,22 +758,29 @@ class BenchApp:
         self.results_dirs["private"].mkdir(parents=True, exist_ok=True)
         self.profiles = ProfileStore(state / "profiles.toml")
         self.jobs = JobManager(state, self.results_dirs, self.profiles)
-        self.store_path = state / "store.sqlite"
+        # One store per results folder: a private run never enters the shared store.
+        self.store_paths = {
+            "results": state / "store.sqlite",
+            "private": state / "store-private.sqlite",
+        }
         self._store_lock = threading.Lock()
-        self._store_sig: tuple | None = None
+        self._store_sigs: dict[str, tuple] = {}
 
-    def store(self) -> sqlite3.Connection:
-        """A connection to the result store, brought up to date when ``results/`` changed.
+    def store(self, label: str = "results") -> sqlite3.Connection:
+        """A connection to one folder's result store, brought up to date when the folder changed.
 
         The store is derived from the JSON files (see ``resultstore``), so it can be deleted
         and rebuilt; a connection per request keeps the threaded server simple.
         """
-        signature = resultstore.signature(self.public)
-        conn = resultstore.connect(self.store_path)
+        if label not in self.store_paths:
+            raise BenchError("dir must be results or private")
+        directory = self.results_dirs[label]
+        signature = resultstore.signature(directory)
+        conn = resultstore.connect(self.store_paths[label])
         with self._store_lock:
-            if signature != self._store_sig:
-                resultstore.import_dir(conn, self.public)
-                self._store_sig = signature
+            if signature != self._store_sigs.get(label):
+                resultstore.import_dir(conn, directory)
+                self._store_sigs[label] = signature
         return conn
 
     def locate(self, file: Path) -> tuple[str, str] | None:
@@ -722,13 +799,12 @@ class BenchApp:
         directory = self.results_dirs.get(label)
         if directory is None:
             return []
-        run_id = None
-        if label == "results":
-            conn = self.store()
-            try:
-                run_id = resultstore.run_for_source(conn, f"{stem}.json")
-            finally:
-                conn.close()
+        conn = self.store(label)
+        try:
+            run_id = resultstore.run_for_source(conn, f"{stem}.json")
+        finally:
+            conn.close()
+        base = "/render" if label == "results" else f"/render/{label}"
 
         def saved(suffix: str) -> bool:
             return (directory / f"{stem}{suffix}").is_file()
@@ -737,20 +813,25 @@ class BenchApp:
         if saved(".html"):
             views.append(("html", f"/files/{label}/{stem}.html"))
         elif run_id:
-            views.append(("html", f"/render/{run_id}/table.html"))
+            views.append(("html", f"{base}/{run_id}/table.html"))
         if saved(".json"):
             views.append(("json", f"/view/{label}/{stem}.json"))
         if saved(".md"):
             views.append(("md", f"/view/{label}/{stem}.md"))
         elif run_id:
-            views.append(("md", f"/render/{run_id}/table.md"))
+            views.append(("md", f"{base}/{run_id}/table.md"))
         if saved(".svg"):
             views.append(("svg", f"/view/{label}/{stem}.svg"))
         elif run_id:
-            views.append(("svg", f"/render/{run_id}/scatter.svg"))
+            views.append(("svg", f"{base}/{run_id}/scatter.svg"))
+        if run_id and stem.startswith("ocr-"):
+            views.append(("cases", f"{base}/{run_id}/cases.html"))
         if run_id:
-            views.append(("bars", f"/render/{run_id}/bars.svg"))
-            views.append(("csv", f"/render/{run_id}/table.csv"))
+            views.append(("bars", f"{base}/{run_id}/bars.svg"))
+            views.append(("csv", f"{base}/{run_id}/table.csv"))
+        if run_id and stem.startswith("taskbench-"):
+            views.append(("confusion", f"{base}/{run_id}/confusion.html"))
+            views.append(("missed", f"{base}/{run_id}/missed.html"))
         return views
 
     def tabs(self, label: str, stem: str, current: str, inline: bool = False) -> str:
@@ -909,7 +990,9 @@ class Handler(BaseHTTPRequestHandler):
                     }
                 )
             if path == "/api/suites":
-                return self._json({"suites": available_suites()})
+                return self._json(
+                    {"suites": available_suites(), "ocr_suites": available_suites(OCR_SUITES_DIR)}
+                )
             if path == "/api/models":
                 return self._json(app.models())
             if path == "/api/jobs":
@@ -938,30 +1021,34 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 return self._send(200, files_page(names), "text/html; charset=utf-8")
             if path == "/api/store/runs":
-                conn = app.store()
+                folder = (parse_qs(urlparse(self.path).query).get("dir") or ["results"])[0]
+                conn = app.store(folder)
                 try:
                     return self._json({"runs": resultstore.runs(conn), "formats": render.CHARTS})
                 finally:
                     conn.close()
             if path.startswith("/render/"):
-                match = re.fullmatch(r"(\d+)/([a-z]+)\.([a-z]+)", path[len("/render/") :])
+                match = re.fullmatch(
+                    r"(?:(private)/)?(\d+)/([a-z]+)\.([a-z]+)", path[len("/render/") :]
+                )
                 if match is None:
                     raise BenchError(
                         "use /render/<run>/<chart>.<format>, e.g. /render/3/scatter.svg"
                     )
-                run_id, chart, fmt = int(match.group(1)), match.group(2), match.group(3)
+                folder = match.group(1) or "results"
+                run_id, chart, fmt = int(match.group(2)), match.group(3), match.group(4)
                 query = parse_qs(urlparse(self.path).query)
                 theme_name = (query.get("theme") or [None])[0]
-                conn = app.store()
+                conn = app.store(folder)
                 try:
                     row = conn.execute("SELECT source FROM runs WHERE id = ?", (run_id,)).fetchone()
                     stem = Path(row["source"]).stem if row else None
                     tabs = (
-                        app.tabs("results", stem, render.VIEW_KEYS.get((chart, fmt), ""))
+                        app.tabs(folder, stem, render.VIEW_KEYS.get((chart, fmt), ""))
                         if stem
                         else ""
                     )
-                    body, ctype = render.render(conn, run_id, chart, fmt, theme_name, tabs)
+                    body, ctype = render.render(conn, run_id, chart, fmt, theme_name, tabs, folder)
                 except render.RenderError as exc:
                     raise BenchError(str(exc)) from exc
                 finally:

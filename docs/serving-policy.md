@@ -145,6 +145,11 @@ messages the model is confident are notifications or small talk.
 
 Evidence reviewed more than 120 days ago is reported as stale.
 
+To run it as a user unit, install it with `scripts/install_serve_swap_systemd.sh`, set
+`CREW_CHIEF_SWAP_MODELS="<model> <model>"` in `~/.config/crew-chief/serve-swap.env`, and start it with
+`XDG_RUNTIME_DIR=/run/user/$(/usr/bin/id -u) /usr/bin/systemctl --user start crew-chief-serve-swap.service`.
+It is not enabled at boot: while it runs it holds a GPU lease the size of its largest model.
+
 ## Storage rotation
 
 Retiring a model does not delete it straight away. It moves down cheaper

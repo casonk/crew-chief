@@ -25,6 +25,7 @@ from crew_chief.providers.prompt_utils import (
 )
 
 _API_BASE = "https://api.openai.com"
+_OPENROUTER_BASE = "https://openrouter.ai/api"
 _DEFAULT_MODEL = "gpt-4o"
 _DEFAULT_MAX_TOKENS = 4096
 _DEFAULT_TIMEOUT = 120
@@ -234,3 +235,34 @@ class OpenAIProvider:
             if exc.code in (401, 403):
                 raise ProviderUnavailableError(f"OpenAI API auth error {exc.code}: {msg}") from exc
             raise RuntimeError(f"OpenAI API error {exc.code}: {msg}") from exc
+
+
+class OpenRouterProvider(OpenAIProvider):
+    """OpenRouter's OpenAI-compatible API: metered, so it needs an explicit model and its own key.
+
+    The OpenAI key is never used here, so it cannot be sent to another company.
+    """
+
+    def __init__(
+        self,
+        api_key: str = "",
+        model: str = "",
+        timeout: int = _DEFAULT_TIMEOUT,
+        max_tokens: int = _DEFAULT_MAX_TOKENS,
+    ) -> None:
+        super().__init__(
+            model=model, timeout=timeout, max_tokens=max_tokens, base_url=_OPENROUTER_BASE
+        )
+        self.api_key = api_key or os.environ.get("OPENROUTER_API_KEY", "")
+
+    def chat(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[ToolParam] | None = None,
+        system: str | None = None,
+    ) -> ChatResult:
+        if not self.api_key:
+            raise ProviderUnavailableError("OpenRouter needs a key: export OPENROUTER_API_KEY.")
+        if not self.model:
+            raise ProviderUnavailableError("OpenRouter needs llm.openrouter_model in the config.")
+        return super().chat(messages, tools=tools, system=system)

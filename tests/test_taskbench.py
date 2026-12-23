@@ -83,6 +83,12 @@ class ClockworkSuiteTests(unittest.TestCase):
                 task = tb.load_task(TASK_FILE.parent / f"clockwork-{name}-category.json")
                 self.assertGreaterEqual(len(task.select("test").items), 30)
 
+    def test_grocery_and_shopping_have_at_least_thirty_held_out_items(self):
+        for name in ("grocery", "shopping"):
+            with self.subTest(list=name):
+                task = tb.load_task(TASK_FILE.parent / f"clockwork-{name}-type.json")
+                self.assertGreaterEqual(len(task.select("test").items), 30)
+
 
 class BacklogTriageSuiteTests(unittest.TestCase):
     PATH = TASK_FILE.parent / "backlog-triage.json"

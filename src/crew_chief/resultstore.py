@@ -12,9 +12,12 @@ a file is read again only when its content hash changed.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
+import importlib
 import json
 import math
+import os
 import sqlite3
 import statistics
 from collections import Counter
@@ -24,7 +27,7 @@ from typing import Any
 
 from crew_chief import taskbench
 
-SCHEMA_VERSION = 3  # 3 added the protocol to runs.meta; 2 added measures.tps and measures.extra; the store is derived, so a bump rebuilds it
+SCHEMA_VERSION = 4  # 4 imports OCR reports; 3 added the protocol to runs.meta; 2 added measures.tps and measures.extra; the store is derived, so a bump rebuilds it
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -68,6 +71,15 @@ def _kind(data: Any) -> str | None:
         if isinstance(data.get("strategies"), dict):
             return "routebench"
         results = data.get("results")
+        if (
+            isinstance(results, list)
+            and results
+            and all(
+                isinstance(r, dict) and {"case", "runner", "character_error_rate"} <= r.keys()
+                for r in results
+            )
+        ):
+            return "ocrbench"
         if (
             "schema_version" in data
             and isinstance(results, list)
@@ -176,6 +188,56 @@ def _testbench(conn: sqlite3.Connection, run_id: int, data: dict[str, Any]) -> N
             item += 1
 
 
+def _ocr_outcome(row: dict[str, Any]) -> str:
+    return "error" if row.get("error") else "passed" if row.get("passed") else "failed"
+
+
+def _ocrbench(conn: sqlite3.Connection, run_id: int, data: dict[str, Any]) -> None:
+    """A runner's pass rate over the cases is its accuracy; each case keeps its error rates."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for row in data["results"]:
+        groups.setdefault(row["runner"], []).append(row)
+    for runner, rows in groups.items():
+        times = [float(r.get("elapsed_ms") or 0.0) for r in rows]
+        _measure(
+            conn, run_id, runner, n=len(rows),
+            accuracy=sum(bool(r.get("passed")) for r in rows) / len(rows),
+            ms_mean=statistics.fmean(times), ms_median=statistics.median(times),
+            ms_p90=_percentile90(times),
+        )  # fmt: skip
+        for item, (row, ms) in enumerate(zip(rows, times, strict=True)):
+            _measure(
+                conn, run_id, runner, str(row["case"]), "outcome", n=1,
+                accuracy=float(bool(row.get("passed"))), ms_mean=ms,
+                extra={
+                    "outcome": _ocr_outcome(row),
+                    "cer": row.get("character_error_rate"),
+                    "wer": row.get("word_error_rate"),
+                    "field_accuracy": row.get("field_accuracy"),
+                    "error": row.get("error") or "",
+                },
+            )  # fmt: skip
+            conn.execute(
+                "INSERT INTO answers VALUES (?,?,?,?,?,?,?,?,?)",
+                (run_id, runner, str(row["case"]), item, "outcome", _ocr_outcome(row), "passed",
+                 None, ms),
+            )  # fmt: skip
+
+
+def ocr_cases(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """One row per OCR case and runner: outcome, character and word error rate, field accuracy."""
+    cur = conn.execute(
+        """SELECT task AS "case", performer, ms_mean AS ms, extra FROM measures
+           WHERE run_id = ? AND question = 'outcome' ORDER BY task, performer""",
+        (run_id,),
+    )
+    out = []
+    for r in cur:
+        row = dict(r)
+        out.append(row | json.loads(row.pop("extra")))
+    return out
+
+
 def _speedbench(conn: sqlite3.Connection, run_id: int, data: list[dict[str, Any]]) -> None:
     """Inference speed: one row per model and prompt; tokens per second and time to first token."""
     for r in data:
@@ -216,6 +278,7 @@ IMPORTERS = {
     "taskbench": _taskbench,
     "routebench": _routebench,
     "testbench": _testbench,
+    "ocrbench": _ocrbench,
     "speedbench": _speedbench,
     "enginebench": _enginebench,
 }
@@ -228,6 +291,8 @@ def _task_names(kind: str, data: Any) -> list[str]:
         return list(data.get("tasks", []))
     if kind == "testbench":
         return sorted({str(r.get("task", "")) for r in data["results"]})
+    if kind == "ocrbench":
+        return [str((data.get("suite") or {}).get("name", ""))]
     return []
 
 
@@ -284,6 +349,116 @@ def import_file(conn: sqlite3.Connection, path: Path) -> str:
     return "updated" if row else "new"
 
 
+ARCHIVE_FORMAT = "crew-chief-result-store"
+
+
+class ArchiveError(ValueError):
+    """An archive that cannot be written or read."""
+
+
+def _open_archive(path: Path, mode: str, name: str) -> Any:
+    """Open by the archive's *name*: ``.zst`` (Python 3.14), ``.gz`` or plain text."""
+    if name.endswith(".zst"):
+        try:
+            zstd = importlib.import_module("compression.zstd")
+        except ImportError as exc:
+            raise ArchiveError("zstd needs Python 3.14 or newer; use .jsonl.gz instead") from exc
+        return zstd.open(path, mode, encoding="utf-8")
+    if name.endswith(".gz"):
+        return gzip.open(path, mode, encoding="utf-8")
+    return path.open(mode.replace("t", ""), encoding="utf-8")
+
+
+def rows(conn: sqlite3.Connection) -> dict[str, list[dict[str, Any]]]:
+    """Every row of the store, in a stable order, with a run named by its source file, not its id."""
+    out = {
+        "runs": [
+            dict(r)
+            for r in conn.execute(
+                "SELECT source, kind, task, created, sha256, meta FROM runs ORDER BY source"
+            )
+        ]
+    }
+    for table in ("measures", "answers"):
+        cur = conn.execute(
+            f"SELECT runs.source, t.* FROM {table} t JOIN runs ON runs.id = t.run_id "
+            "ORDER BY runs.source, t.rowid"
+        )
+        out[table] = [{k: v for k, v in dict(r).items() if k != "run_id"} for r in cur]
+    return out
+
+
+def export_jsonl(conn: sqlite3.Connection, path: Path) -> dict[str, int]:
+    """Write the store as one JSON object per line; the file appears complete or not at all."""
+    data = rows(conn)
+    partial = path.with_name(f".{path.name}.partial")
+    try:
+        with _open_archive(partial, "wt", path.name) as fh:
+            header = {"format": ARCHIVE_FORMAT, "schema": SCHEMA_VERSION}
+            fh.write(json.dumps(header, sort_keys=True) + "\n")
+            for table, items in data.items():
+                for row in items:
+                    fh.write(json.dumps({"table": table, "row": row}, sort_keys=True) + "\n")
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
+    return {table: len(items) for table, items in data.items()}
+
+
+def import_jsonl(conn: sqlite3.Connection, path: Path) -> dict[str, int]:
+    """Load an archive, replacing runs of the same source, in one transaction."""
+    counts = {"runs": 0, "measures": 0, "answers": 0}
+    ids: dict[str, int] = {}
+    try:
+        with _open_archive(path, "rt", path.name) as fh, conn:
+            header = json.loads(fh.readline())
+            if header.get("format") != ARCHIVE_FORMAT or header.get("schema") != SCHEMA_VERSION:
+                raise ArchiveError(f"{path.name} is not a schema {SCHEMA_VERSION} store archive")
+            columns = {
+                t: {r[1] for r in conn.execute(f"PRAGMA table_info({t})")} - {"id", "run_id"}
+                for t in counts
+            }
+            for line in fh:
+                entry = json.loads(line)
+                table, row = entry["table"], dict(entry["row"])
+                source = row["source"]
+                if table != "runs":
+                    del row["source"]
+                if set(row) != columns[table]:
+                    raise ArchiveError(f"{path.name}: unexpected columns in {table}")
+                if table == "runs":
+                    conn.execute("DELETE FROM runs WHERE source = ?", (source,))
+                else:
+                    row["run_id"] = ids[source]
+                cur = conn.execute(
+                    f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",
+                    list(row.values()),
+                )
+                if table == "runs":
+                    ids[source] = cur.lastrowid
+                counts[table] += 1
+    except (OSError, EOFError, KeyError, TypeError, AttributeError, sqlite3.Error) as exc:
+        raise ArchiveError(f"cannot read {path.name}: {exc!r}") from exc
+    except json.JSONDecodeError as exc:
+        raise ArchiveError(f"cannot read {path.name}: {exc}") from exc
+    return counts
+
+
+def export_parquet(conn: sqlite3.Connection, directory: Path) -> dict[str, int]:
+    """``runs``, ``measures`` and ``answers`` as Parquet files. Needs pyarrow, which crew-chief
+    does not depend on."""
+    try:
+        pyarrow = importlib.import_module("pyarrow")
+        parquet = importlib.import_module("pyarrow.parquet")
+    except ImportError as exc:
+        raise ArchiveError("Parquet export needs the optional pyarrow package") from exc
+    data = rows(conn)
+    directory.mkdir(parents=True, exist_ok=True)
+    for table, items in data.items():
+        parquet.write_table(pyarrow.Table.from_pylist(items), directory / f"{table}.parquet")
+    return {table: len(items) for table, items in data.items()}
+
+
 def signature(directory: Path) -> tuple[tuple[str, int, int], ...]:
     """A cheap fingerprint of a results folder (names, sizes, mtimes) to know when to import again."""
     return tuple(
@@ -314,6 +489,45 @@ def runs(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 def run_for_source(conn: sqlite3.Connection, source: str) -> int | None:
     row = conn.execute("SELECT id FROM runs WHERE source = ?", (source,)).fetchone()
     return row["id"] if row else None
+
+
+def confusion(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """How often each performer gave each answer for each expected one (decision runs only)."""
+    cur = conn.execute(
+        """SELECT a.task, a.question, a.performer, a.expected, a.value AS answered,
+                  COUNT(*) AS count
+           FROM answers a JOIN runs r ON r.id = a.run_id
+           WHERE a.run_id = ? AND r.kind = 'taskbench'
+           GROUP BY a.task, a.question, a.performer, a.expected, a.value
+           ORDER BY a.task, a.question, a.performer, a.expected, a.value""",
+        (run_id,),
+    )
+    return [dict(r) for r in cur]
+
+
+def missed(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:
+    """The items of a decision run that no performer answered correctly."""
+    cur = conn.execute(
+        """SELECT a.task, a.question, a.item, a.expected, a.performer, a.value
+           FROM answers a JOIN runs r ON r.id = a.run_id
+           WHERE a.run_id = ? AND r.kind = 'taskbench'
+           ORDER BY a.task, a.question, a.item, a.performer""",
+        (run_id,),
+    )
+    items: dict[tuple[str, str, int], list[sqlite3.Row]] = {}
+    for r in cur:
+        items.setdefault((r["task"], r["question"], r["item"]), []).append(r)
+    return [
+        {
+            "task": task,
+            "question": question,
+            "item": item,
+            "expected": rows[0]["expected"],
+            "answers": "; ".join(f"{r['performer']}={r['value']}" for r in rows),
+        }
+        for (task, question, item), rows in items.items()
+        if all(r["value"] != r["expected"] for r in rows)
+    ]
 
 
 def performers(conn: sqlite3.Connection, run_id: int) -> list[dict[str, Any]]:

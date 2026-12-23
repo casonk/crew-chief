@@ -89,7 +89,15 @@ def build_parser() -> argparse.ArgumentParser:
     agent_p.add_argument(
         "--provider",
         default="fallback",
-        choices=["ollama", "claude-cli", "codex-cli", "anthropic", "openai", "fallback"],
+        choices=[
+            "ollama",
+            "claude-cli",
+            "codex-cli",
+            "anthropic",
+            "openai",
+            "openrouter",
+            "fallback",
+        ],  # fmt: skip
         help="LLM provider backend (default: fallback — tries ollama, claude-cli, anthropic).",
     )
     agent_p.add_argument(
@@ -359,6 +367,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-score", action="store_true", help="Omit the accuracy-and-speed score columns."
     )
 
+    cal_p = sub.add_parser(
+        "calibrate",
+        help="Brier and reliability of saved decision results, and fitted fusion weights.",
+    )
+    cal_p.add_argument("suite", help="The suite file the results were run on.")
+    cal_p.add_argument("--test", required=True, help="taskbench result of --split test.")
+    cal_p.add_argument(
+        "--train", help="taskbench result of --split train, to fit the fusion weights."
+    )
+
+    store_p = sub.add_parser("store", help="Archive or rebuild the benchmark result store.")
+    store_sub = store_p.add_subparsers(dest="store_command", required=True)
+    export_p = store_sub.add_parser(
+        "export", help="Write the results as JSON Lines (.zst, .gz or plain) or Parquet."
+    )
+    export_p.add_argument("out", help="Archive file, or a folder with --format parquet.")
+    export_p.add_argument("--format", choices=("jsonl", "parquet"), default="jsonl")
+    export_p.add_argument("--results", help="Result folder to archive (default: results/).")
+    import_p = store_sub.add_parser("import", help="Rebuild a store database from an archive.")
+    import_p.add_argument("archive")
+    import_p.add_argument("--db", required=True, help="SQLite store to create or update.")
+
     ui_p = sub.add_parser(
         "benchui",
         help="Serve the bench interface: tune scoring profiles, start and follow jobs.",
@@ -405,6 +435,33 @@ def _scoring_profiles(args) -> list:
         return scoring.load_profiles()
     except scoring.ScoringError:
         return []
+
+
+def _store(args) -> None:
+    from pathlib import Path
+
+    from crew_chief import resultstore
+
+    try:
+        if args.store_command == "export":
+            repo = Path(__file__).resolve().parents[2]
+            results = Path(args.results) if args.results else repo / "results"
+            if not results.is_dir():
+                raise resultstore.ArchiveError(f"no result folder {results}")
+            conn = resultstore.connect()
+            resultstore.import_dir(conn, results)
+            write = (
+                resultstore.export_parquet if args.format == "parquet" else resultstore.export_jsonl
+            )
+            counts = write(conn, Path(args.out))
+        else:
+            conn = resultstore.connect(args.db)
+            counts = resultstore.import_jsonl(conn, Path(args.archive))
+    except (resultstore.ArchiveError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    conn.close()
+    print(", ".join(f"{n} {table}" for table, n in counts.items()))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -671,6 +728,21 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "gguf":
         _gguf(args)
 
+    elif args.command == "store":
+        _store(args)
+
+    elif args.command == "calibrate":
+        from pathlib import Path
+
+        from crew_chief import calibration, taskbench
+
+        try:
+            train = Path(args.train) if args.train else None
+            print(calibration.report(Path(args.suite), Path(args.test), train), end="")
+        except (calibration.CalibrationError, taskbench.TaskError, OSError, ValueError) as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(1)
+
     elif args.command in ("agent", "a"):
         logging.basicConfig(
             level=getattr(logging, args.log_level),
@@ -726,6 +798,15 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 sys.exit(2)
             provider = OpenAIProvider(api_key=api_key, timeout=args.timeout)
+        elif args.provider == "openrouter":
+            from crew_chief.providers import OpenRouterProvider
+
+            if "/" not in args.model:
+                print(
+                    "Error: openrouter needs --model vendor/model (it is metered).", file=sys.stderr
+                )
+                sys.exit(2)
+            provider = OpenRouterProvider(model=args.model, timeout=args.timeout)
         else:
             provider = OllamaProvider(base_url=args.url, model=args.model, timeout=args.timeout)
 
@@ -921,9 +1002,7 @@ def _storage(args: argparse.Namespace) -> None:
                         failed = True
                         print(f"  {suite.name} failed", file=sys.stderr)
                 if not failed:
-                    for name in due_models:
-                        if name in state:  # a model not tracked on any tier has no state to keep
-                            state[name]["last_decisions"] = today.isoformat()
+                    ms.record_decisions(state, due_models, today)
         elif args.storage_command == "bench-due":
             pending = ms.due(policy, state, today)
             if not pending:

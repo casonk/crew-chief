@@ -8,6 +8,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
 from crew_chief import model_storage as ms
 from crew_chief.serving_policy import (
@@ -298,3 +299,18 @@ class DecisionDueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UntaggedDecisionModelTests(unittest.TestCase):
+    """The policy names decision models without a tag; the storage state uses the full name."""
+
+    def test_a_tracked_model_is_found_and_its_cadence_applies(self):
+        state = {"clef:latest": {"tier": "warm", "last_decisions": "2026-12-01"}}
+        self.assertEqual(ms.state_entry(state, "clef"), state["clef:latest"])
+        policy = SimpleNamespace(rotation={"warm": SimpleNamespace(bench_every_days=30)})
+        self.assertEqual(ms.decisions_due(["clef"], policy, state, date(2026, 12, 20)), [])
+
+    def test_recording_a_run_writes_to_the_tracked_entry(self):
+        state = {"clef:latest": {"tier": "hot"}}
+        ms.record_decisions(state, ["clef", "untracked"], date(2026, 12, 20))
+        self.assertEqual(state, {"clef:latest": {"tier": "hot", "last_decisions": "2026-12-20"}})

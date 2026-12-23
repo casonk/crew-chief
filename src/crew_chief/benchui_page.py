@@ -141,6 +141,7 @@ a { color: var(--accent); }
     <select id="r-kind">
       <option value="taskbench">taskbench: score runners on each suite</option>
       <option value="routebench">routebench: compare single models, routing and cascades</option>
+      <option value="ocrbench">ocrbench: transcribe the OCR suites (GPU runners wait for an ecu lease)</option>
     </select>
     <h2 style="margin-top:14px">Suites</h2>
     <div class="checks" id="r-suites"></div>
@@ -382,13 +383,21 @@ function renderPreviewPick() {
 // ---- new run
 async function loadRunForm() {
   const [suites, models] = await Promise.all([api("/api/suites"), api("/api/models")]);
-  $("r-suites").innerHTML = suites.suites.map((s) =>
+  state.suites = suites; state.models = models;
+  renderChoices();
+}
+function renderChoices() {
+  const { suites, models } = state;
+  if (!suites || !models) return;
+  const ocr = $("r-kind").value === "ocrbench";
+  $("r-suites").innerHTML = (ocr ? suites.ocr_suites : suites.suites).map((s) =>
     `<label><input type="checkbox" name="suite" value="${esc(s)}"> ${esc(s)}</label>`).join("");
-  const runners = ["rules", "bayes", ...models.systemone.map((m) => "systemone:" + m), ...models.ollama.map((m) => "ollama:" + m)];
+  const ollama = models.ollama.map((m) => "ollama:" + m);
+  const runners = ocr ? ["tesseract", ...ollama] : ["rules", "bayes", ...models.systemone.map((m) => "systemone:" + m), ...ollama];
   const groups = models.groups || {};
   const group = (spec) => esc(groups[spec] || "other");
   $("r-runners").innerHTML = runners.map((r) =>
-    `<label><input type="checkbox" name="runner" value="${esc(r)}" data-group="${group(r)}"${r.startsWith("systemone:") ? " checked" : ""}> ${esc(r)}</label>`).join("");
+    `<label><input type="checkbox" name="runner" value="${esc(r)}" data-group="${group(r)}"${r.startsWith("systemone:") || r === "tesseract" ? " checked" : ""}> ${esc(r)}</label>`).join("");
   $("r-routers").innerHTML = models.systemone.map((m) =>
     `<label><input type="checkbox" name="router" value="systemone:${esc(m)}" data-group="${group("systemone:" + m)}"${m === "clef-flash" ? " checked" : ""}> systemone:${esc(m)}</label>`).join("");
   categoryButtons("r-runners", "r-runners-cats", "runner");
@@ -414,10 +423,10 @@ function categoryButtons(boxId, barId, name) {
 }
 function setKind() {
   const route = $("r-kind").value === "routebench";
-  $("r-routeonly").hidden = !route; $("r-taskonly").hidden = route;
+  $("r-routeonly").hidden = !route; $("r-taskonly").hidden = $("r-kind").value !== "taskbench";
   $("r-runners-title").textContent = route ? "Candidates" : "Runners";
 }
-$("r-kind").addEventListener("change", setKind);
+$("r-kind").addEventListener("change", renderChoices);
 const checkSuites = (pred) => document.querySelectorAll("input[name=suite]").forEach((c) => { c.checked = pred(c.value); });
 $("suites-all").addEventListener("click", () => checkSuites(() => true));
 $("suites-none").addEventListener("click", () => checkSuites(() => false));

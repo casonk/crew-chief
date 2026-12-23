@@ -591,6 +591,13 @@ the fixed test command to pass after an allowed code edit.</p>
     )
 
 
+def agent_toolset() -> str:
+    """The tool set of the agent script, read without importing it."""
+    source = pathlib.Path(__file__).with_name("test_benchmark_agent.py").read_text()
+    found = re.search(r'^AGENT_TOOLSET = "([^"]+)"', source, re.M)
+    return found.group(1) if found else "unknown"
+
+
 def resume_from(partial: pathlib.Path, report: dict, args: argparse.Namespace) -> str | None:
     """Load recorded trials into ``report``; return why they cannot be trusted, if so."""
     try:
@@ -599,6 +606,11 @@ def resume_from(partial: pathlib.Path, report: dict, args: argparse.Namespace) -
         return f"unreadable ({exc})"
     if not isinstance(prior, dict) or not isinstance(prior.get("results"), list):
         return "not a benchmark report"
+    if prior.get("agent_toolset") != report.get("agent_toolset"):
+        return (
+            f"agent_toolset was {prior.get('agent_toolset')}, now {report.get('agent_toolset')}; "
+            "trials with different tools are not comparable"
+        )
     for field in ("agent_timeout_seconds", "test_timeout_seconds"):
         if prior.get(field) != report[field]:
             return f"{field} was {prior.get(field)}, now {report[field]}; timing tiers differ"
@@ -697,6 +709,7 @@ def main() -> int:
         "schema_version": 3,
         "created_at": datetime.now(UTC).isoformat(),
         "agent_timeout_seconds": args.agent_timeout,
+        "agent_toolset": agent_toolset(),
         "test_timeout_seconds": args.test_timeout,
         "router": (
             {

@@ -152,3 +152,9 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
   denylist" names the cause). On a single node, Cilium's `cluster` and `kube-apiserver` entities include the host.
 - Run a deploy only on purpose. A deploy command that appears inside prose (a backlog entry, a doc) must never be
   executed by the shell that writes it: write such text with a file tool or a quoted heredoc.
+- **A tool that truncates must say how to get the rest.** The repair benchmark cut every file at 12000
+  characters, so models could not reach most of `listener.py` and three trials never edited. Read the saved
+  traces before blaming the model or re-running.
+- **Check that a scheduled run wrote its state, not only that it exited 0.** The weekly decision benchmark
+  succeeded for weeks while `last_decisions` was never written, because the policy names a model without
+  `:latest` and the storage state uses the full name. Match model names through `canonical()`.

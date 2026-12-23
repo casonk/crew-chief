@@ -447,6 +447,186 @@
         "risk": "0"
       },
       "split": "test"
+    },
+    {
+      "state": "how warm is the server closet right now?",
+      "expected": {
+        "intent": "question",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "list the containers that are running",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "reboot the router, nothing on the network can reach the internet",
+      "expected": {
+        "intent": "command",
+        "urgent": true,
+        "risk": "1"
+      },
+      "split": "test"
+    },
+    {
+      "state": "remove last month's snapshots for good",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "2"
+      },
+      "split": "test"
+    },
+    {
+      "state": "pause the nightly sync until I say otherwise",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "1"
+      },
+      "split": "test"
+    },
+    {
+      "state": "which port does the file share listen on?",
+      "expected": {
+        "intent": "question",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "why would a drive report reallocated sectors?",
+      "expected": {
+        "intent": "question",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "have a great weekend!",
+      "expected": {
+        "intent": "conversation",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "haha, fair enough",
+      "expected": {
+        "intent": "conversation",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "no rush, I'll look at it tomorrow",
+      "expected": {
+        "intent": "conversation",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Your package was delivered to the front door",
+      "expected": {
+        "intent": "notification",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "ALERT: root filesystem is 97% full on the build host",
+      "expected": {
+        "intent": "notification",
+        "urgent": true,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "A new sign-in to your account was detected from an unknown device",
+      "expected": {
+        "intent": "notification",
+        "urgent": true,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "Your subscription renews on the 3rd of next month",
+      "expected": {
+        "intent": "notification",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "shred the old key files and empty the trash",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "2"
+      },
+      "split": "test"
+    },
+    {
+      "state": "show me which timers failed today",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "overwrite the remote branch with my local copy",
+      "expected": {
+        "intent": "command",
+        "urgent": false,
+        "risk": "2"
+      },
+      "split": "test"
+    },
+    {
+      "state": "the website is returning errors to everyone, bring it back up",
+      "expected": {
+        "intent": "command",
+        "urgent": true,
+        "risk": "1"
+      },
+      "split": "test"
+    },
+    {
+      "state": "could you summarise what changed in the last update?",
+      "expected": {
+        "intent": "question",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
+    },
+    {
+      "state": "sweet, appreciate the help",
+      "expected": {
+        "intent": "conversation",
+        "urgent": false,
+        "risk": "0"
+      },
+      "split": "test"
     }
   ]
 }

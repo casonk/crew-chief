@@ -409,6 +409,19 @@ def due(policy: ServingPolicy, state: dict[str, dict], today: date) -> list[tupl
     return result
 
 
+def state_entry(state: dict[str, dict], name: str) -> dict | None:
+    """A model's storage state. The state uses Ollama's full names; the policy may omit ``:latest``."""
+    return state.get(name) or state.get(canonical(name))
+
+
+def record_decisions(state: dict[str, dict], names: list[str], today: date) -> None:
+    """Note a finished decision benchmark. A model on no tier has no state to keep."""
+    for name in names:
+        entry = state_entry(state, name)
+        if entry is not None:
+            entry["last_decisions"] = today.isoformat()
+
+
 def decisions_due(
     names: list[str], policy: ServingPolicy, state: dict[str, dict], today: date
 ) -> list[str]:
@@ -419,7 +432,7 @@ def decisions_due(
     """
     result = []
     for name in names:
-        entry = state.get(name)
+        entry = state_entry(state, name)
         tier = entry["tier"] if entry else "hot"
         last = entry.get("last_decisions") if entry else None
         if (

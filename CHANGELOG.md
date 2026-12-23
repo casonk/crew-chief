@@ -10,6 +10,8 @@ uses [Semantic Versioning](https://semver.org/).
 - CI uploads the wheel and sdist (kept 14 days) when the packaged files change.
 
 ### Changed
+- Larger held-out decision suites: backlog-triage 92 (more vague and two-repository entries), Grocery and
+  Shopping 30 each, message-routing 30. Earlier scores on these suites are not comparable item for item.
 - CI: jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - Upgrade the in-cluster registry to 3.1.2 (security fixes), and record Cilium 1.20.5 with the upgrade steps in
   `docs/k3s-cilium-pilot.md`.
@@ -99,6 +101,17 @@ uses [Semantic Versioning](https://semver.org/).
 - Answer `/_portfolio/*` itself from a vendored portfolio site seam (`crew_chief/portfolio/`), which replaces the old `theme/` copy, so the theme and top bar work with no Caddy in front: the owner-only site store first, then a pinned fallback copy. Add `/.portfolio` (ignored) and `config/portfolio-site.example.toml`. See traction-control `docs/portfolio-sites.md`.
 
 ### Added
+- An opt-in, metered OpenRouter provider with its own key and an explicit model.
+- A `crew-chief-serve-swap` user unit for `serve --swap`, started on demand.
+- A Gmail poll timeout now logs where the path to the mail server stopped (DNS, TCP connect, or past both).
+- `crew-chief calibrate`: Brier score and calibration error of saved decision runs, and Bayesian fusion weights
+  fitted on a train run only.
+- `crew-chief store export` and `store import`: the result store as zstd, gzip or plain JSON Lines, and an
+  optional Parquet export when `pyarrow` is installed.
+- Confusion and everyone-missed views for decision runs, and a separate result store for the private results
+  folder.
+- The result store imports OCR benchmark reports, shows per-case character, word and field accuracy, and the
+  benchmark interface can start an OCR job (under an exclusive ECU lease for GPU runners).
 
 - `OllamaProvider(options=...)` sends Ollama runtime options such as `num_ctx` with every `generate` and `chat` request, so callers with long prompts are no longer truncated at the server default.
 - Seven synthetic Clockwork list-sorting suites for `crew-chief taskbench`
@@ -127,6 +140,11 @@ uses [Semantic Versioning](https://semver.org/).
   them.
 
 ### Fixed
+- `storage decision-bench` now records `last_decisions` and applies the warm and cold cadence: untagged policy
+  names are matched to the `:latest` entries in the storage state.
+- The repair benchmark agent could see only the first 12 000 characters of a file. `read_file` now returns long
+  files in parts, a `search` tool finds lines, and reports record the tool set so `--resume` refuses to mix
+  trials.
 
 - The weekly benchmark (`scripts/run_benchmark.sh`) now runs under an exclusive
   ECU lease. Without one it shared the GPU with other jobs, recorded first-token

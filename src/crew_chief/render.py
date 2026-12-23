@@ -28,6 +28,9 @@ CHARTS: dict[str, tuple[str, ...]] = {
     "bars": ("svg",),
     "table": ("csv", "json", "md", "html"),
     "tasks": ("csv", "json", "md", "html"),
+    "cases": ("csv", "json", "md", "html"),
+    "confusion": ("csv", "json", "md", "html"),
+    "missed": ("csv", "json", "md", "html"),
 }
 CONTENT_TYPES = {
     "svg": "image/svg+xml",
@@ -268,6 +271,20 @@ _COLUMNS = {
 }
 
 
+# Charts that are a single detail table: the rows they show and their columns.
+DETAIL: dict[str, tuple[Any, tuple[str, ...]]] = {
+    "cases": (
+        resultstore.ocr_cases,
+        ("case", "performer", "outcome", "cer", "wer", "field_accuracy", "ms", "error"),
+    ),
+    "confusion": (
+        resultstore.confusion,
+        ("task", "question", "performer", "expected", "answered", "count"),
+    ),
+    "missed": (resultstore.missed, ("task", "question", "item", "expected", "answers")),
+}
+
+
 def _columns(rows: list[dict[str, Any]], chart: str) -> list[str]:
     """A table's columns, without those that are empty for every row (a speed run has no accuracy)."""
     return [
@@ -281,7 +298,7 @@ def _cell(value: Any, column: str = "") -> str:
     if value is None:
         return ""
     if isinstance(value, float):
-        return f"{value:.1f}" if column.startswith("ms_") else f"{value:.3f}"
+        return f"{value:.1f}" if column == "ms" or column.startswith("ms_") else f"{value:.3f}"
     return str(value)
 
 
@@ -316,10 +333,20 @@ VIEW_KEYS = {
     ("scatter", "svg"): "svg",
     ("bars", "svg"): "bars",
     ("table", "csv"): "csv",
+    ("cases", "html"): "cases",
+    ("confusion", "html"): "confusion",
+    ("missed", "html"): "missed",
 }
 
 
-def _page(conn: sqlite3.Connection, run_id: int, name: str, source: str, extra: str = "") -> str:
+def _page(
+    conn: sqlite3.Connection,
+    run_id: int,
+    name: str,
+    source: str,
+    extra: str = "",
+    label_dir: str = "results",
+) -> str:
     """The run as one themed page: both charts inline, then the tables."""
     perf = resultstore.performers(conn, run_id)
     parts: list[str] = []
@@ -336,7 +363,7 @@ def _page(conn: sqlite3.Connection, run_id: int, name: str, source: str, extra: 
     if by_task:
         parts.append("<h2>By task</h2>" + _table(by_task, _columns(by_task, "tasks"), "html"))
     return viewer.page(
-        name, f'<div class="doc">{"".join(parts)}</div>', f"/files/results/{source}", extra
+        name, f'<div class="doc">{"".join(parts)}</div>', f"/files/{label_dir}/{source}", extra
     )
 
 
@@ -347,6 +374,7 @@ def render(
     fmt: str,
     theme_name: str | None = None,
     extra: str = "",
+    label: str = "results",
 ) -> tuple[bytes, str]:
     """The requested rendering of one run and its content type."""
     if chart not in CHARTS or fmt not in CHARTS[chart]:
@@ -359,8 +387,23 @@ def render(
     if fmt == "svg":
         draw = scatter_svg if chart == "scatter" else bars_svg
         return draw(perf, True, theme_name).encode(), CONTENT_TYPES["svg"]
+    if chart in DETAIL:
+        query, columns = DETAIL[chart]
+        rows = query(conn, run_id)
+        kind = conn.execute("SELECT kind FROM runs WHERE id = ?", (run_id,)).fetchone()["kind"]
+        if kind != ("ocrbench" if chart == "cases" else "taskbench"):
+            raise RenderError(f"run {run_id} has no {chart} to show")
+        body = _table(rows, list(columns), fmt)
+        if fmt == "html":
+            body = viewer.page(
+                f"{run['source']} · {chart}",
+                f'<div class="doc"><h2>{chart.title()}</h2>{body}</div>',
+                f"/files/{label}/{run['source']}",
+                extra,
+            )
+        return body.encode(), CONTENT_TYPES[fmt]
     rows = perf if chart == "table" else resultstore.tasks(conn, run_id)
     if fmt == "html":
-        page = _page(conn, run_id, run["source"], run["source"], extra)
+        page = _page(conn, run_id, run["source"], run["source"], extra, label)
         return page.encode(), CONTENT_TYPES["html"]
     return _table(rows, _columns(rows, chart), fmt).encode(), CONTENT_TYPES[fmt]

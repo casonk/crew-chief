@@ -68,3 +68,24 @@ theme's colours, and with no theme the file follows the viewer's light or dark s
   `resultstore.performers` / `tasks` or a query of its own.
 - **A new result kind** needs a branch in `resultstore._kind` and an importer that writes `measures` (and
   `answers` when there are per-item rows).
+
+## Item views and private results
+
+A decision run also renders `confusion.{html,csv,md,json}` (expected against answered, per performer) and
+`missed.{…}` (the items no performer answered correctly). An OCR run renders `cases.{…}`.
+
+The `private-results` folder has its own store file in the interface's state folder, so a private run never
+enters the shared one. List it with `/api/store/runs?dir=private` and render it with
+`/render/private/<run>/<chart>.<format>`.
+
+## Archive and Parquet
+
+```bash
+crew-chief store export results.jsonl.zst            # .gz or plain .jsonl also work
+crew-chief store import results.jsonl.zst --db store.sqlite
+crew-chief store export parquet/ --format parquet    # needs pyarrow, which is not a dependency
+```
+
+The archive holds one row per line, names each run by its source file and is byte-stable apart from
+`created`, which is the result file's modification time. zstd needs Python 3.14. Only `results/` is archived
+unless `--results` names another folder, so private runs are not included by accident.

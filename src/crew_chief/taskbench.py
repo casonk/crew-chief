@@ -568,10 +568,15 @@ class BayesPrior:
         }
 
     def posterior(
-        self, state: str, likelihood: dict[str, dict[str, float]] | None = None
+        self,
+        state: str,
+        likelihood: dict[str, dict[str, float]] | None = None,
+        likelihood_weight: float = 1.0,
+        prior_weight: float = 1.0,
     ) -> dict[str, dict[str, float]]:
         """Per-question distributions. With *likelihood* (a model's probabilities) they are fused:
-        posterior ∝ prior × likelihood, the joint correcting the marginals it already contains."""
+        posterior ∝ prior × likelihood, the joint correcting the marginals it already contains.
+        The weights temper each side as an exponent (see ``calibration``)."""
         qids = list(self.task.questions)
         per_q = {}
         for qid in qids:
@@ -580,8 +585,8 @@ class BayesPrior:
                 # the model's probabilities replace the word evidence; the label prior stays
                 base = _normalise(
                     {
-                        label: self.marginal(qid)[label]
-                        * max(likelihood[qid].get(label, 0.0), 1e-6)
+                        label: self.marginal(qid)[label] ** prior_weight
+                        * max(likelihood[qid].get(label, 0.0), 1e-6) ** likelihood_weight
                         for label in base
                     }
                 )
@@ -592,9 +597,9 @@ class BayesPrior:
         marg = {qid: self.marginal(qid) for qid in qids}
         score = {}
         for key, prior in joint.items():
-            value = prior
+            value = prior**prior_weight
             for qid, label in zip(qids, key, strict=True):
-                value *= per_q[qid][label] / marg[qid][label]
+                value *= per_q[qid][label] / marg[qid][label] ** prior_weight
             score[key] = value
         score = _normalise(score)
         out = {qid: {label: 0.0 for label in self.task.questions[qid].labels} for qid in qids}
