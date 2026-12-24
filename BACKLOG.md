@@ -42,8 +42,8 @@ Mark items `[x]` when complete and move them to Done.
   loopback forwarders and bridges (GPS trace, intake extractor, torrent web UI and its Transmission RPC forwarder), the
   trigger drop-ins and timers, and the Schwab token feeder. Then `deploy/deploy.sh --mode k3s status` in each repository
   and its `verify.sh`. Also covers the pending check that the SSH key loader unit starts at login.
-  Checked 2026-12-23 after the 2026-12-22 reboot: K3s is active and the node Ready, the listener, locility, intake
-  and torrent pods are running, the loopback bridge sockets are active, `sshility-load.service` ran at login, and
+  Checked 2026-12-23 after the 2026-12-22 reboot: K3s is active and the node Ready, the listener, GPS trace, intake
+  and torrent pods are running, the loopback bridge sockets are active, the SSH key loader unit ran at login, and
   this repository's `verify.sh` passes. **Requires human:** run the other repositories' `verify.sh` (they create
   probe pods in the cluster) and check the token feeder's first run after the reboot.
 
@@ -225,11 +225,11 @@ Mark items `[x]` when complete and move them to Done.
 ## Done
 
 - [x] [manual:2026-11-15] **Candidates not yet investigated for K3s:** the Stratum proxy (see bit-byte-block's backlog)
-  and the daily career job (see career's). Everything else reviewed stays on the host on purpose: it reads or controls
+  and a daily job (tracked in its owning repository). Everything else reviewed stays on the host on purpose: it reads or controls
   the machine (hardware monitors, VPN, ingress, the SMB share), runs AI agents with repository write access, needs
   host-labelled folders (the intake report's receipts), or measures the host itself (the network snapshot).
-  Done 2026-12-23: both investigations are now pending items in the repositories that own them (bit-byte-block: the
-  Stratum proxy; career: the daily job), so they are tracked there.
+  Done 2026-12-23: both investigations are now pending items in the repositories that own them, so they are
+  tracked there.
 - [x] [manual:2026-10-31] **Archive the result store as zstd JSON Lines.** The store (`resultstore.py`) is SQLite,
   so a diff-friendly, compact text archive of its rows (Python 3.14 has `compression.zstd` in the standard
   library) would make a result set easy to commit, share and rebuild from. Add `store export` / `import`.
