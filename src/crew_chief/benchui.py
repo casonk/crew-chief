@@ -144,7 +144,7 @@ def with_home_link(document: bytes, tabs: str = "") -> bytes:
 
 FILES_CSS = (
     "body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}"
-    "main{max-width:960px;margin:0 auto;padding:16px}h1{font-size:22px;margin:8px 0 4px}"
+    "main{max-width:70rem;margin:0 auto;padding:16px}h1{font-size:22px;margin:8px 0 4px}"
     ".muted{color:var(--muted);font-size:13px}"
     "ul{list-style:none;margin:12px 0;padding:0;background:var(--surface);"
     "border:1px solid var(--border);border-radius:8px}"

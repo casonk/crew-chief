@@ -33,7 +33,7 @@ REPORT_CSS = (
     "*{box-sizing:border-box}"
     "body{margin:0;padding:2rem 1rem;font:15px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;"
     "background:var(--bg);color:var(--text)}"
-    ".page{max-width:1200px;margin:0 auto}"
+    ".page{max-width:70rem;margin:0 auto}"
     ".report-nav{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1.3rem;align-items:center}"
     ".report-nav a{padding:.45rem .8rem;border:1px solid var(--border);border-radius:6px;"
     "color:var(--accent);text-decoration:none;background:var(--surface);font-size:.9rem;line-height:1.2}"
