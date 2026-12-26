@@ -23,7 +23,7 @@ FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 CSS = """
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,sans-serif}
-main{max-width:1000px;margin:0 auto;padding:16px 16px 64px}
+main{max-width:70rem;margin:0 auto;padding:16px 16px 64px}
 .bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 12px}
 .bar h1{font-size:18px;margin:0;word-break:break-all}.bar .sp{flex:1}
 a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}

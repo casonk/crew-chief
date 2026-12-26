@@ -26,7 +26,7 @@ nav button { border: 0; background: none; color: var(--muted); padding: 6px 12px
   border-radius: 6px; cursor: pointer; font: inherit; }
 nav button[aria-selected="true"] { background: var(--bg); color: var(--ink); font-weight: 600; }
 #badge { margin-left: auto; color: var(--muted); font-size: 13px; }
-main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+main { max-width: 70rem; margin: 0 auto; padding: 16px; }
 section[hidden] { display: none; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   padding: 14px 16px; margin-bottom: 14px; }
